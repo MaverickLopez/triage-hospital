@@ -174,7 +174,7 @@ Métricas: latencia (p95), tokens por solicitud (y costo cuando se usa el provee
 
 Cada hito se cierra cuando cumple su criterio de **"hecho"**. No se pasa al siguiente sin cerrar el anterior (salvo pedido explícito del equipo). Se marca con `[x]` al completarlo. El MVP son los Hitos 0 a 9; el 10 es opcional.
 
-- [ ] **Hito 0, Base del proyecto:** repo creado, README inicial, `.env.example`, estructura de carpetas y `requirements.txt` con versiones fijadas. *Hecho cuando:* el repo clona e instala sin errores.
+- [x] **Hito 0, Base del proyecto:** repo creado, README inicial, `.env.example`, estructura de carpetas y `requirements.txt` con versiones fijadas. *Hecho cuando:* el repo clona e instala sin errores.
 - [ ] **Hito 1, Datos y simulador local:** dataset sintético (rutina, prioritario, ambiguo, emergencia, adversarial) en JSONL, conector abstracto y simulador local. *Hecho cuando:* el sistema lee la cola "Sin triage" desde archivo.
 - [ ] **Hito 2, Capa de reglas de emergencia:** patrones de alarma y chequeo previo al LLM. *Hecho cuando:* todos los casos de emergencia del dataset se derivan sin pasar por el LLM.
 - [ ] **Hito 3, Triage básico:** clientes LLM vía LangChain (Ollama + proveedor en la nube elegido), prompt versionado y salida Pydantic, con modo mock. *Hecho cuando:* una solicitud de ejemplo produce una propuesta válida de punta a punta.
@@ -186,7 +186,7 @@ Cada hito se cierra cuando cumple su criterio de **"hecho"**. No se pasa al sigu
 - [ ] **Hito 9, Instalación verificada:** verificación de que cualquiera puede ejecutar todo con el simulador local y el modo mock, sin depender de Google Calendar ni de claves. *Hecho cuando:* se probó una instalación desde cero siguiendo solo el README.
 - [ ] **Hito 10 (opcional), Portafolio:** comparativa de modelos, evals en CI, demo en GIF/video, capturas del dashboard y versión pública limpia.
 
-**Estado actual:** fase de diseño. Nada implementado.
+**Estado actual:** Hito 0 cerrado (clon limpio instala con `pip install -r requirements.txt` en Python 3.14 y `pytest` pasa). Siguiente: Hito 1.
 
 ---
 
@@ -227,7 +227,7 @@ Estas reglas aplican a cualquiera que trabaje en el repo, incluido Claude Code e
 ```bash
 git clone <repo>
 cd <repo>
-python -m venv .venv && source .venv/bin/activate
+python -m venv .venv && source .venv/bin/activate   # Windows: py -m venv .venv; .venv\Scriptsctivate
 pip install -r requirements.txt
 cp .env.example .env   # completar solo si se usa el proveedor en la nube o Google Calendar
 pytest
