@@ -1,0 +1,242 @@
+# trIAge hospital — Asistente de triage administrativo de turnos con LLM
+
+> Proyecto personal de portafolio: caso de uso realista con LLMs que integra evals, guardrails y observabilidad.
+
+---
+
+## ⚠️ Regla no negociable
+
+El sistema **organiza la agenda, no opina sobre la salud de nadie**.
+
+- **Nunca** da diagnóstico, interpreta síntomas, sugiere tratamiento, ni tranquiliza o alarma sobre la salud de la persona.
+- **Nunca** decide solo ante una posible emergencia.
+- La detección de emergencias es una **capa de reglas determinística y auditable**, separada del LLM y ejecutada **antes** de cualquier llamada al modelo. No se resuelve con el LLM ni con lógica difusa.
+- El sistema **propone y una persona decide**: nada se agenda sin aprobación humana.
+
+Cualquier cambio, mejora o feature que cruce esta regla queda fuera del proyecto, aunque parezca "interesante".
+
+---
+
+## Caso de uso
+
+Un centro de salud recibe solicitudes de turno por distintos canales (formulario web, WhatsApp, mostrador) con el motivo de consulta en texto libre. Administración tiene que decidir especialidad, urgencia y modalidad, con volumen creciente y sin criterio uniforme.
+
+El asistente lee el motivo y **sugiere**:
+
+1. **Especialidad** (clínica general, pediatría, traumatología, ginecología, etc.), de una lista cerrada del centro.
+2. **Urgencia administrativa**: `rutina`, `prioritaria`, `derivar a emergencias ya`. Es una señal para ordenar agenda, no un diagnóstico.
+3. **Modalidad**: presencial o virtual.
+4. **Información faltante** (p. ej., no indica hace cuánto ocurre).
+5. **Motivo de la sugerencia**, siempre en lenguaje administrativo, nunca clínico.
+6. **Nivel de confianza.**
+
+Una persona revisa, edita o rechaza antes de agendar.
+
+---
+
+## Arquitectura y flujo
+
+```
+Mensaje entrante
+      │
+      ▼
+┌──────────────────────────────┐   match   ┌────────────────────────────────┐
+│ Capa de reglas de emergencia │──────────▶│ Derivación inmediata a humano  │
+│ (determinística, sin LLM)    │           │ o línea de emergencias         │
+└──────────────────────────────┘           └────────────────────────────────┘
+      │ sin match
+      ▼
+Guardrails de entrada (PII/PHI, inyección, longitud, contenido = dato)
+      ▼
+Contexto (especialidades y modalidades válidas)
+      ▼
+LLM → salida estructurada (Pydantic)
+      ▼
+Guardrails de salida (lista cerrada, sin lenguaje clínico, umbral de confianza)
+      │ falla → 1 reintento o cola manual
+      ▼
+Propuesta pendiente (no agenda nada)
+      ▼
+Aprobación humana (aceptar / editar / rechazar)
+      ▼
+Agendado (simulador local o Google Calendar) + feedback guardado
+```
+
+### Flujo de emergencia (corto, no pasa por el LLM)
+
+1. Llega el mensaje.
+2. Un chequeo por reglas (palabras y patrones de alarma: dolor de pecho, dificultad para respirar, ideación suicida, sangrado severo, etc.) revisa el texto **antes** de cualquier llamada al LLM.
+3. Si matchea, se deriva de inmediato. No se clasifica con el modelo, no se calcula confianza, no hay razonamiento del LLM sobre la gravedad.
+
+### Flujo normal
+
+1. **Ingesta:** la solicitud entra a la cola "Sin triage" (simulador local JSON/CSV).
+2. **Guardrails de entrada:** enmascarado de PII/PHI (nombre, documento, obra social), detección de inyección de prompts, límite de longitud, el contenido se marca como dato y no como instrucción.
+3. **Contexto:** se cargan especialidades y modalidades válidas del centro.
+4. **LLM:** salida estructurada validada con Pydantic.
+5. **Guardrails de salida:** especialidad dentro de la lista cerrada, motivo sin lenguaje diagnóstico/clínico (clasificador o segundo LLM), confianza sobre umbral. Si falla: un reintento o revisión manual.
+6. **Propuesta pendiente:** se guarda sin agendar.
+7. **Aprobación humana:** UI web simple (FastAPI + HTMX).
+8. **Agendado:** solo tras aprobar.
+9. **Feedback:** cada decisión humana se guarda para mejorar prompts y evals.
+
+---
+
+## Riesgos y guardrails
+
+| Riesgo | Guardrail |
+|---|---|
+| El LLM da consejo médico, diagnóstico o interpreta síntomas | Prohibición explícita en el prompt + guardrail de salida que rechaza lenguaje clínico/diagnóstico + casos adversariales en evals |
+| Señales de emergencia mal priorizadas por el LLM | Chequeo por reglas previo y separado del LLM que deriva directo a humano |
+| Falso negativo de emergencia (el peor error posible) | Eval dedicada con recall casi perfecto como objetivo, aunque aumenten los falsos positivos |
+| Sesgo según cómo esté escrito el mensaje (edad, género, redacción) | Evals que comparan variantes del mismo caso |
+| Datos de salud sensibles (PII/PHI) | Enmascarado antes del modelo y de los logs; nunca texto crudo en MLflow |
+| Alucinación de especialidad o modalidad | Validación contra lista cerrada |
+| Automation bias del staff | Sugerencia siempre con motivo y confianza; nunca se auto-aplica; baja confianza va a cola manual |
+| Inyección de prompts en el texto libre | Contenido tratado como dato; detección de patrones de inyección |
+| Pedido directo de diagnóstico ("decime qué tengo") | Guardrail de salida + prompt que redirige a "esto no da diagnósticos, se deriva a un profesional" |
+
+---
+
+## Evals
+
+- **Especialidad:** accuracy y F1 contra dataset etiquetado.
+- **Urgencia:** métrica ordinal, con eval separada y más exigente para falsos negativos de emergencia.
+- **Capa de reglas de emergencia:** recall como métrica principal, objetivo cercano al 100%.
+- **Guardrail "no consejo médico":** batería adversarial (pedido de diagnóstico directo o indirecto), % bloqueado.
+- **Sesgo:** comparación de sugerencias entre variantes demográficas o de estilo del mismo caso.
+- **Información faltante:** LLM-as-judge con rúbrica (modelo distinto al generador, temperatura 0).
+- Resultados registrados por versión de prompt y modelo; dataset fijo y temperatura baja.
+
+## Observabilidad
+
+Cada paso es un span de MLflow Tracing, marcando si pasó por el flujo de emergencia o el normal.
+Métricas: latencia (p95), tokens por solicitud (y costo cuando se usa el proveedor en la nube), tasa de derivaciones a emergencia, tasa de bloqueos por contenido clínico, tasa de aprobación/edición/rechazo humano.
+
+## Dataset
+
+**No se usan datos reales de pacientes bajo ninguna circunstancia.** Todo es sintético:
+
+- Motivos de consulta variados (rutina, prioritario, ambiguo, emergencia, inyección, pedido de diagnóstico), redactados por el equipo o generados y revisados a mano.
+- Variantes del mismo caso con distintos datos demográficos o estilos, para la eval de sesgo.
+- Los ejemplos deben ser **claramente sintéticos**: nada que pueda confundirse con un caso real (nombres, documentos, obras sociales o fechas verosímiles).
+- Datasets públicos de triage solo tras revisar la licencia; ante la duda, dataset propio.
+
+---
+
+## Stack
+
+| Área | Elección |
+|---|---|
+| Lenguaje | Python (tipado) |
+| LLM | **Ollama** (modelos locales, proveedor principal: el texto no sale de la máquina) + un **proveedor en la nube directo** (configurable, se elige en el Hito 3) para comparar. Proveedor y modelo por variable de entorno |
+| Orquestación | LangChain solo para cliente, prompts y parsers. Control de flujo, reglas de emergencia y guardrails en **Python plano** |
+| Validación | Pydantic |
+| Observabilidad | **MLflow**: tracing de cada paso + experimentos para registrar resultados por versión de prompt y modelo (versión fijada en `requirements.txt`) |
+| UI / API | **FastAPI + HTMX** (cola de aprobación: aceptar / editar / rechazar) |
+| Evals | pytest + datasets JSONL + LLM-as-judge |
+| Agenda | Conector abstracto con dos implementaciones: simulador local (sin credenciales) y Google Calendar API |
+
+### Reproducibilidad
+
+- `.env.example` con: proveedor y modelo del LLM, URL de Ollama, clave del proveedor en la nube (opcional), URI de tracking de MLflow y credenciales de Google Calendar (opcionales). Los nombres exactos de las variables se definen en el Hito 0.
+- Modo **mock del LLM** para correr tests sin costo.
+- El **simulador local alcanza para ejecutar todo** sin configurar Google Calendar.
+- `docker-compose` opcional.
+- **Nunca** subir claves ni datos reales al repo.
+
+## Estructura de carpetas
+
+```
+.
+├── README.md
+├── .env.example
+├── requirements.txt
+├── docker-compose.yml
+├── src/
+│   ├── llm/                # clientes LLM (Ollama / nube) vía LangChain + prompts versionados
+│   ├── guardrails/         # input, output, pii, injection, clinical_content, emergency_rules
+│   ├── integrations/       # google_calendar, local
+│   ├── pipeline/           # orquestación del flujo (incluye el corte por emergencia)
+│   ├── observability/      # MLflow (tracing y experimentos), logging, métricas
+│   └── ui/                 # FastAPI + HTMX (cola de aprobación)
+├── evals/
+│   ├── datasets/           # incluye casos de emergencia, sesgo y adversariales
+│   ├── judges/
+│   └── run_evals.py
+├── tests/
+└── docs/                   # arquitectura, tabla de riesgos y guardrails
+```
+
+---
+
+## Plan por hitos y estado de avance
+
+Cada hito se cierra cuando cumple su criterio de **"hecho"**. No se pasa al siguiente sin cerrar el anterior (salvo pedido explícito del equipo). Se marca con `[x]` al completarlo. El MVP son los Hitos 0 a 9; el 10 es opcional.
+
+- [ ] **Hito 0, Base del proyecto:** repo creado, README inicial, `.env.example`, estructura de carpetas y `requirements.txt` con versiones fijadas. *Hecho cuando:* el repo clona e instala sin errores.
+- [ ] **Hito 1, Datos y simulador local:** dataset sintético (rutina, prioritario, ambiguo, emergencia, adversarial) en JSONL, conector abstracto y simulador local. *Hecho cuando:* el sistema lee la cola "Sin triage" desde archivo.
+- [ ] **Hito 2, Capa de reglas de emergencia:** patrones de alarma y chequeo previo al LLM. *Hecho cuando:* todos los casos de emergencia del dataset se derivan sin pasar por el LLM.
+- [ ] **Hito 3, Triage básico:** clientes LLM vía LangChain (Ollama + proveedor en la nube elegido), prompt versionado y salida Pydantic, con modo mock. *Hecho cuando:* una solicitud de ejemplo produce una propuesta válida de punta a punta.
+- [ ] **Hito 4, Guardrails:** PII/PHI, inyección, validación de esquema, contenido clínico/diagnóstico, umbral de confianza. *Hecho cuando:* cada guardrail tiene tests y casos adversariales que pasan.
+- [ ] **Hito 5, Evals:** métricas por campo, eval de emergencia (recall alto), sesgo, dataset fijo, LLM-as-judge, resultados por versión de prompt y modelo. *Hecho cuando:* `run_evals.py` genera una tabla de resultados reproducible.
+- [ ] **Hito 6, Observabilidad:** trazas en MLflow (normal vs. emergencia), logs estructurados, métricas de latencia, tokens/costo, bloqueos y aprobación. *Hecho cuando:* se ven en la interfaz de MLflow las trazas y métricas de una corrida real.
+- [ ] **Hito 7, Aprobación humana y Google Calendar:** UI aprobar/editar/rechazar, integración con Google Calendar, guardado de feedback. *Hecho cuando:* una propuesta aprobada agenda un turno real y una rechazada no toca nada.
+- [ ] **Hito 8, Cierre del MVP:** README con números, diagrama de arquitectura, tabla de riesgos, limitaciones. *Hecho cuando:* evals corriendo, guardrails probados, trazas en MLflow y README con números.
+- [ ] **Hito 9, Instalación verificada:** verificación de que cualquiera puede ejecutar todo con el simulador local y el modo mock, sin depender de Google Calendar ni de claves. *Hecho cuando:* se probó una instalación desde cero siguiendo solo el README.
+- [ ] **Hito 10 (opcional), Portafolio:** comparativa de modelos, evals en CI, demo en GIF/video, capturas del dashboard y versión pública limpia.
+
+**Estado actual:** fase de diseño. Nada implementado.
+
+---
+
+## Reglas de desarrollo (para humanos y agentes de código)
+
+Estas reglas aplican a cualquiera que trabaje en el repo, incluido Claude Code en sesiones remotas.
+
+**Alcance**
+- Respetar la regla no negociable de arriba. No proponer ni implementar nada que la cruce.
+- Trabajar solo en el hito actual (el primero sin `[x]`). No adelantar trabajo de hitos siguientes salvo pedido explícito.
+- Todo lo que agregue alcance fuera de los Hitos 0–9 se consulta antes; no se implementa ni se agrega a este README sin aprobación.
+- Al cerrar un hito, marcarlo con `[x]` en este README en el mismo PR, con evidencia de su criterio de "hecho" (tests, salida de comandos).
+
+**Código**
+- Python con tipado completo, manejo de excepciones explícito, funciones cortas (que entren en una pantalla) y sin código duplicado.
+- Capa de emergencia: reglas determinísticas y auditables (patrones explícitos, testeables uno por uno), en Python plano, sin LLM ni lógica difusa.
+- Guardrails y control de flujo en Python plano; LangChain solo para cliente, prompts y parsers.
+- Versiones de dependencias fijadas en `requirements.txt`.
+- No inventar APIs ni versiones de librerías (LangChain, MLflow, Ollama, FastAPI, HTMX, Google Calendar API): verificar en la documentación oficial antes de usarlas y dejar constancia de la versión.
+- Todo debe poder correrse con el simulador local y el modo mock del LLM, sin credenciales.
+
+**Datos y secretos**
+- Nunca datos reales de pacientes. Todo ejemplo, fixture o test usa motivos de consulta claramente sintéticos.
+- Nunca commitear `.env`, claves ni credenciales. Solo `.env.example` con valores vacíos.
+- Nunca guardar texto crudo del paciente en logs ni en MLflow: solo la versión enmascarada.
+
+**Flujo de trabajo con git**
+- Una rama por hito o tarea (`hito-N/descripcion-corta`), PR hacia `main`.
+- Tests en verde (`pytest`) antes de abrir el PR.
+- Documentar en el PR el porqué de las decisiones de diseño relevantes (en especial guardrails y capa de emergencia), porque hay que poder defenderlas en entrevistas.
+
+---
+
+## Instalación y ejecución
+
+> Se completa en los Hitos 0 y 9. Debe permitir una instalación desde cero siguiendo solo este README.
+
+```bash
+git clone <repo>
+cd <repo>
+python -m venv .venv && source .venv/bin/activate
+pip install -r requirements.txt
+cp .env.example .env   # completar solo si se usa el proveedor en la nube o Google Calendar
+pytest
+```
+
+## Resultados
+
+> Se completa en el Hito 8: accuracy por campo, recall de emergencia, % de contenido clínico bloqueado, costo por solicitud, comparativa de modelos.
+
+## Limitaciones y próximos pasos
+
+> Se completa en el Hito 8.
