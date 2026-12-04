@@ -1,0 +1,29 @@
+# Versiones fijadas e instaladas/verificadas en Python 3.14 (2026-12-04).
+# Núcleo
+pydantic==2.14.4
+pydantic-settings==2.16.4
+python-dotenv==1.2.4
+
+# LLM (LangChain solo para cliente, prompts y parsers)
+langchain-core==1.9.0
+langchain-ollama==1.2.0
+langchain-anthropic==1.8.0
+
+# Observabilidad
+mlflow==3.18.0
+
+# UI / API
+fastapi==0.165.1
+uvicorn==0.55.0
+jinja2==3.1.6
+python-multipart==0.0.34
+httpx==0.29.0
+
+# Agenda (opcional en ejecución: solo si se usa Google Calendar)
+google-api-python-client==2.203.0
+google-auth-oauthlib==1.5.0
+
+# Desarrollo y tests
+pytest==9.2.0
+ruff==0.17.6
+mypy==2.4.1
