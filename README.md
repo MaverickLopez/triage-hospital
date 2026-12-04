@@ -227,7 +227,7 @@ Estas reglas aplican a cualquiera que trabaje en el repo, incluido Claude Code e
 ```bash
 git clone <repo>
 cd <repo>
-python -m venv .venv && source .venv/bin/activate   # Windows: py -m venv .venv; .venv\Scriptsctivate
+python -m venv .venv && source .venv/bin/activate   # Windows: py -m venv .venv; .venv\Scripts\activate
 pip install -r requirements.txt
 cp .env.example .env   # completar solo si se usa el proveedor en la nube o Google Calendar
 pytest
