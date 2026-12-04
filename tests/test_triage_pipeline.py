@@ -114,3 +114,9 @@ def test_cli_triage_processes_queue_and_stores_results(capsys, monkeypatch, tmp_
     assert len(store.referrals()) == 1
     assert main(["queue"]) == 0
     assert "0 solicitudes pendientes" in capsys.readouterr().out
+
+
+def test_anthropic_default_model_is_haiku():
+    from src.llm.client import DEFAULT_MODELS
+
+    assert DEFAULT_MODELS["anthropic"] == "claude-haiku-5-5"

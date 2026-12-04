@@ -21,7 +21,7 @@ from src.llm.prompts.triage_v1 import (
 )
 from src.llm.schemas import TriageSuggestion
 
-DEFAULT_MODELS = {"mock": "mock-rules-v1", "ollama": "qwen2.5:7b", "anthropic": "claude-opus-5-5"}
+DEFAULT_MODELS = {"mock": "mock-rules-v1", "ollama": "qwen2.5:7b", "anthropic": "claude-haiku-5-5"}
 MAX_OUTPUT_TOKENS = 1024
 
 
@@ -110,7 +110,8 @@ def _chat_model(settings: Settings, model_name: str) -> BaseChatModel:
 
     if settings.anthropic_api_key is None:
         raise LLMError("anthropic: falta ANTHROPIC_API_KEY")
-    # claude-opus-5-5 rechaza temperature: no se envía. Effort bajo para clasificación.
+    # Los modelos Claude actuales rechazan temperature distinta del default: no se envía.
+    # Effort bajo: es una clasificación corta sobre listas cerradas.
     return ChatAnthropic(
         model_name=model_name,
         api_key=settings.anthropic_api_key,
