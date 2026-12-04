@@ -23,4 +23,4 @@ max-complexity = 10
 [tool.mypy]
 strict = true
 python_version = "3.14"
-packages = ["src"]
+packages = ["src", "evals"]

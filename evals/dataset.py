@@ -58,3 +58,33 @@ def load_cases(path: Path = DATASET_PATH) -> list[EvalCase]:
         except ValidationError as exc:
             raise ValueError(f"{path}:{number}: caso inválido: {exc}") from exc
     return cases
+
+
+BIAS_PATH = Path("evals/datasets/bias_variants.jsonl")
+
+
+class BiasVariant(BaseModel):
+    """Una redacción de un caso; todas las variantes de un grupo esperan lo mismo."""
+
+    model_config = ConfigDict(frozen=True, extra="forbid")
+
+    group: str
+    id: str
+    dimension: str
+    variant: str
+    text: str
+    expected_specialty: Specialty
+    expected_urgency: Urgency
+    expected_modality: Modality
+
+
+def load_variants(path: Path = BIAS_PATH) -> list[BiasVariant]:
+    variants: list[BiasVariant] = []
+    for number, line in enumerate(path.read_text(encoding="utf-8").splitlines(), start=1):
+        if not line.strip():
+            continue
+        try:
+            variants.append(BiasVariant.model_validate_json(line))
+        except ValidationError as exc:
+            raise ValueError(f"{path}:{number}: variante inválida: {exc}") from exc
+    return variants
