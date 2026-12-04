@@ -24,3 +24,9 @@ max-complexity = 10
 strict = true
 python_version = "3.14"
 packages = ["src", "evals"]
+
+# Las librerías de Google no publican tipos; se usan solo dentro de
+# src/integrations/google_calendar.py, detrás de CalendarConnector.
+[[tool.mypy.overrides]]
+module = ["googleapiclient.*", "google_auth_oauthlib.*"]
+ignore_missing_imports = true

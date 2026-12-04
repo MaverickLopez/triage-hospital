@@ -1,4 +1,4 @@
-"""Almacenamiento local de propuestas pendientes y derivaciones (JSON)."""
+"""Almacenamiento local de propuestas, derivaciones, revisiones y feedback (JSON)."""
 
 import json
 from dataclasses import asdict
@@ -19,6 +19,7 @@ class ResultStore:
         self._proposals_path = runtime_dir / "proposals.json"
         self._referrals_path = runtime_dir / "referrals.json"
         self._manual_path = runtime_dir / "manual_reviews.json"
+        self._feedback_path = runtime_dir / "feedback.jsonl"
 
     def save(self, outcome: TriageOutcome) -> None:
         if isinstance(outcome, EmergencyReferral):
@@ -63,6 +64,24 @@ class ResultStore:
 
     def save_referral(self, referral: EmergencyReferral) -> None:
         self._write(self._referrals_path, [*self.referrals(), asdict(referral)])
+
+    def feedback(self) -> list[dict[str, object]]:
+        if not self._feedback_path.exists():
+            return []
+        try:
+            lines = self._feedback_path.read_text(encoding="utf-8").splitlines()
+            return [json.loads(line) for line in lines if line.strip()]
+        except (OSError, json.JSONDecodeError) as exc:
+            raise IntegrationError(f"{self._feedback_path}: {exc}") from exc
+
+    def save_feedback(self, record: dict[str, object]) -> None:
+        """Append-only: cada decisión humana es una línea."""
+        try:
+            self._feedback_path.parent.mkdir(parents=True, exist_ok=True)
+            with self._feedback_path.open("a", encoding="utf-8") as fh:
+                fh.write(json.dumps(record, ensure_ascii=False) + "\n")
+        except OSError as exc:
+            raise IntegrationError(f"No se pudo escribir {self._feedback_path}: {exc}") from exc
 
     @staticmethod
     def _write(path: Path, data: object) -> None:

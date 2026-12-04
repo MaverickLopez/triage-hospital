@@ -68,6 +68,8 @@ class Proposal(BaseModel):
     input_tokens: int
     output_tokens: int
     created_at: datetime
+    event_id: str | None = None  # turno creado tras la aprobación humana
+    decided_at: datetime | None = None
 
 
 class ManualReview(BaseModel):
@@ -83,6 +85,9 @@ class ManualReview(BaseModel):
     input_tokens: int = 0
     output_tokens: int = 0
     created_at: datetime
+    status: ProposalStatus = ProposalStatus.PENDIENTE
+    event_id: str | None = None
+    decided_at: datetime | None = None
 
 
 TriageOutcome = EmergencyReferral | Proposal | ManualReview
