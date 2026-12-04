@@ -1,5 +1,6 @@
 """Configuración central leída de variables de entorno (ver `.env.example`)."""
 
+from pathlib import Path
 from typing import Literal
 
 from pydantic import SecretStr
@@ -24,6 +25,8 @@ class Settings(BaseSettings):
     triage_google_calendar_id: str = ""
     triage_google_credentials_file: str = ""
     triage_google_token_file: str = ""
+    triage_queue_path: Path = Path("data/queue/sin_triage.jsonl")
+    triage_runtime_dir: Path = Path("data/runtime")
 
 
 def get_settings() -> Settings:
