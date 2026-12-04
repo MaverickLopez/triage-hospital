@@ -1,0 +1,46 @@
+{% if item is none %}
+<article><div class="error" role="alert">{{ error }}</div></article>
+{% elif item.status.value != "pendiente" %}
+<article class="decided" id="card-{{ item.request_id }}">
+  {% if error %}<div class="error" role="alert">{{ error }}</div>{% endif %}
+  <div class="meta"><strong>{{ item.request_id }}</strong>
+    {% if item.status.value == "rechazada" %}
+      <span class="result no">Rechazada: no se tocó la agenda</span>
+    {% else %}
+      <span class="result ok">Clasificada a mano · turno {{ item.event_id }}</span>
+    {% endif %}
+  </div>
+</article>
+{% else %}
+<article id="card-{{ item.request_id }}">
+  {% if error %}<div class="error" role="alert">{{ error }}</div>{% endif %}
+  <div class="meta">
+    <strong>{{ item.request_id }}</strong>
+    <span class="flag">{{ item.reason.value }}</span>
+    <span>sin sugerencia del modelo: clasificar desde cero</span>
+  </div>
+  <blockquote>{{ item.masked_text }}</blockquote>
+  {% set target = "#card-" ~ item.request_id %}
+  <div class="actions">
+    <form method="post" action="/revision/{{ item.request_id }}/clasificar"
+          hx-post="/revision/{{ item.request_id }}/clasificar" hx-target="{{ target }}" hx-swap="outerHTML">
+      <select name="specialty" aria-label="Especialidad">{% for o in specialties %}
+        <option value="{{ o.value }}">{{ o.value }}</option>{% endfor %}
+      </select>
+      <select name="urgency" aria-label="Urgencia">{% for o in urgencies %}
+        <option value="{{ o.value }}">{{ o.value }}</option>{% endfor %}
+      </select>
+      <select name="modality" aria-label="Modalidad">{% for o in modalities %}
+        <option value="{{ o.value }}">{{ o.value }}</option>{% endfor %}
+      </select>
+      <input type="text" name="note" maxlength="300" placeholder="Nota (opcional)">
+      <button class="approve">Clasificar y agendar</button>
+    </form>
+    <form method="post" action="/revision/{{ item.request_id }}/rechazar"
+          hx-post="/revision/{{ item.request_id }}/rechazar" hx-target="{{ target }}" hx-swap="outerHTML">
+      <input type="text" name="note" maxlength="300" placeholder="Motivo (opcional)">
+      <button class="reject">Rechazar</button>
+    </form>
+  </div>
+</article>
+{% endif %}

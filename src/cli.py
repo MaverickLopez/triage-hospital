@@ -3,6 +3,8 @@
 - `python -m src.cli queue`: lista la cola "Sin triage".
 - `python -m src.cli triage`: procesa la cola y guarda propuestas pendientes.
   Con `TRIAGE_TRACING=true` cada solicitud es una traza y la corrida un run de MLflow.
+- `python -m src.cli ui`: UI de aprobación en http://127.0.0.1:8000.
+- `python -m src.cli google-auth`: autoriza Google Calendar una vez (OAuth en el navegador).
 
 Nunca imprime el texto del paciente: solo ids y la sugerencia administrativa.
 """
@@ -73,18 +75,39 @@ def _cmd_triage() -> int:
     return 0
 
 
+def _cmd_ui() -> int:
+    import uvicorn
+
+    from src.ui.app import create_app
+
+    configure_logging()
+    uvicorn.run(create_app(), host="127.0.0.1", port=8000)
+    return 0
+
+
+def _cmd_google_auth() -> int:
+    from src.integrations.google_calendar import authorize
+
+    token = authorize(get_settings())
+    print(f"Google Calendar autorizado; token guardado en {token}")
+    return 0
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(prog="triage")
     sub = parser.add_subparsers(dest="command", required=True)
     sub.add_parser("queue", help='Lista la cola "Sin triage"')
     sub.add_parser("triage", help="Procesa la cola y guarda propuestas pendientes")
+    sub.add_parser("ui", help="UI de aprobación en http://127.0.0.1:8000")
+    sub.add_parser("google-auth", help="Autoriza el acceso a Google Calendar")
     args = parser.parse_args(argv)
     # La consola de Windows usa cp1252: sin esto fallan los acentos y el emoji que
     # MLflow imprime al cerrar un run.
     for stream in (sys.stdout, sys.stderr):
         if hasattr(stream, "reconfigure"):
             stream.reconfigure(encoding="utf-8")
-    commands = {"queue": _cmd_queue, "triage": _cmd_triage}
+    commands = {"queue": _cmd_queue, "triage": _cmd_triage, "ui": _cmd_ui,
+                "google-auth": _cmd_google_auth}
     try:
         return commands[args.command]()
     except (IntegrationError, LLMError) as exc:

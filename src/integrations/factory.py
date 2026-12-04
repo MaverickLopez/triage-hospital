@@ -22,6 +22,8 @@ def _next_morning() -> datetime:
 def build_calendar(settings: Settings) -> CalendarConnector:
     if settings.triage_calendar_backend == "local":
         return LocalCalendarSimulator(settings.triage_runtime_dir / "agenda.json", _next_morning)
-    raise IntegrationError(
-        f"Backend de agenda no disponible todavía: {settings.triage_calendar_backend}"
-    )
+    if settings.triage_calendar_backend == "google":
+        from src.integrations.google_calendar import build_google_calendar
+
+        return build_google_calendar(settings, _next_morning)
+    raise IntegrationError(f"Backend de agenda desconocido: {settings.triage_calendar_backend}")

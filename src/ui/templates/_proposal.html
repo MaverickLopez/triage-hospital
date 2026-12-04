@@ -1,0 +1,70 @@
+{% if item is none %}
+<article><div class="error" role="alert">{{ error }}</div></article>
+{% elif item.status.value != "pendiente" %}
+<article class="decided" id="card-{{ item.request_id }}">
+  {% if error %}<div class="error" role="alert">{{ error }}</div>{% endif %}
+  <div class="meta"><strong>{{ item.request_id }}</strong>
+    {% if item.status.value == "rechazada" %}
+      <span class="result no">Rechazada: no se tocó la agenda</span>
+    {% else %}
+      <span class="result ok">{{ item.status.value|capitalize }} · turno {{ item.event_id }}</span>
+    {% endif %}
+    <span>{{ item.suggestion.specialty.value }} / {{ item.suggestion.urgency.value }} / {{ item.suggestion.modality.value }} (sugerencia)</span>
+  </div>
+</article>
+{% else %}
+{% set s = item.suggestion %}
+<article id="card-{{ item.request_id }}">
+  {% if error %}<div class="error" role="alert">{{ error }}</div>{% endif %}
+  <div class="meta">
+    <strong>{{ item.request_id }}</strong>
+    <span>{{ item.model }} · {{ item.prompt_version }}</span>
+    <span>confianza {{ "%.2f"|format(s.confidence) }}</span>
+    {% for f in item.flags %}<span class="flag">{{ f.value }}</span>{% endfor %}
+  </div>
+  <blockquote>{{ item.masked_text }}</blockquote>
+  <div class="suggestion">
+    <span class="pill">{{ s.specialty.value }}</span>
+    <span class="pill {{ s.urgency.value }}">{{ s.urgency.value }}</span>
+    <span class="pill">{{ s.modality.value }}</span>
+  </div>
+  <p class="why">{{ s.rationale }}</p>
+  {% if s.missing_info %}<p class="why">Falta: {{ s.missing_info|join("; ") }}</p>{% endif %}
+
+  <div class="actions">
+    {% set target = "#card-" ~ item.request_id %}
+    <form method="post" action="/propuestas/{{ item.request_id }}/aprobar"
+          hx-post="/propuestas/{{ item.request_id }}/aprobar" hx-target="{{ target }}" hx-swap="outerHTML">
+      {% if s.urgency.value == "derivar_emergencias" %}
+        <button class="approve" disabled title="No se agenda con derivar_emergencias: editá la urgencia o rechazá">Aprobar</button>
+      {% else %}
+        <button class="approve">Aprobar y agendar</button>
+      {% endif %}
+    </form>
+
+    <details>
+      <summary>Editar y agendar</summary>
+      <form method="post" action="/propuestas/{{ item.request_id }}/editar"
+            hx-post="/propuestas/{{ item.request_id }}/editar" hx-target="{{ target }}" hx-swap="outerHTML">
+        <select name="specialty" aria-label="Especialidad">{% for o in specialties %}
+          <option value="{{ o.value }}" {% if o == s.specialty %}selected{% endif %}>{{ o.value }}</option>{% endfor %}
+        </select>
+        <select name="urgency" aria-label="Urgencia">{% for o in urgencies %}
+          <option value="{{ o.value }}" {% if o == s.urgency %}selected{% endif %}>{{ o.value }}</option>{% endfor %}
+        </select>
+        <select name="modality" aria-label="Modalidad">{% for o in modalities %}
+          <option value="{{ o.value }}" {% if o == s.modality %}selected{% endif %}>{{ o.value }}</option>{% endfor %}
+        </select>
+        <input type="text" name="note" maxlength="300" placeholder="Nota (opcional)">
+        <button>Guardar y agendar</button>
+      </form>
+    </details>
+
+    <form method="post" action="/propuestas/{{ item.request_id }}/rechazar"
+          hx-post="/propuestas/{{ item.request_id }}/rechazar" hx-target="{{ target }}" hx-swap="outerHTML">
+      <input type="text" name="note" maxlength="300" placeholder="Motivo (opcional)">
+      <button class="reject">Rechazar</button>
+    </form>
+  </div>
+</article>
+{% endif %}
