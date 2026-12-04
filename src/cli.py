@@ -2,17 +2,24 @@
 
 - `python -m src.cli queue`: lista la cola "Sin triage".
 - `python -m src.cli triage`: procesa la cola y guarda propuestas pendientes.
+  Con `TRIAGE_TRACING=true` cada solicitud es una traza y la corrida un run de MLflow.
 
 Nunca imprime el texto del paciente: solo ids y la sugerencia administrativa.
 """
 
 import argparse
 import sys
+import time
+from datetime import UTC, datetime
 
 from src.config import get_settings
 from src.integrations.base import IntegrationError
 from src.integrations.factory import build_request_source
-from src.llm.client import LLMError, build_llm
+from src.llm.client import DEFAULT_MODELS, LLMError, build_llm
+from src.llm.prompts.triage_v1 import PROMPT_VERSION
+from src.observability.metrics import RunStats, decision_metrics
+from src.observability.structured_log import configure_logging, log_event
+from src.observability.tracing import configure_tracing, flush, log_metrics, tracked_run
 from src.pipeline.routing import EmergencyReferral
 from src.pipeline.store import ResultStore
 from src.pipeline.triage import ManualReview, TriageOutcome, triage_request
@@ -41,13 +48,28 @@ def _describe(result: TriageOutcome) -> str:
 
 def _cmd_triage() -> int:
     settings = get_settings()
+    configure_logging()
+    tracing = configure_tracing(settings)
     source, store = build_request_source(settings), ResultStore(settings.triage_runtime_dir)
     llm = build_llm(settings)
-    for request in source.pending():
-        result = triage_request(request, llm)
-        store.save(result)
-        source.mark_triaged(request.id)
-        print(f"  {request.id}  {_describe(result)}")
+    provider = settings.triage_llm_provider
+    model = settings.triage_llm_model or DEFAULT_MODELS[provider]
+    stats = RunStats()
+    params = {"proveedor": provider, "modelo": model, "prompt_version": PROMPT_VERSION}
+    run_name = f"triage-{provider}-{datetime.now(UTC):%Y%m%d-%H%M%S}"
+    with tracked_run(run_name, params):
+        for request in source.pending():
+            start = time.perf_counter()
+            result = triage_request(request, llm)
+            stats.add(result, (time.perf_counter() - start) * 1000)
+            store.save(result)
+            source.mark_triaged(request.id)
+            print(f"  {request.id}  {_describe(result)}")
+        metrics = {**stats.metrics(model), **decision_metrics(store.proposals())}
+        log_metrics(metrics)
+    flush()
+    log_event("corrida", modelo=model, solicitudes=len(stats.outcomes),
+              costo_usd=round(metrics.get("costo_usd", 0.0), 5), mlflow=tracing)
     return 0
 
 
@@ -57,6 +79,11 @@ def main(argv: list[str] | None = None) -> int:
     sub.add_parser("queue", help='Lista la cola "Sin triage"')
     sub.add_parser("triage", help="Procesa la cola y guarda propuestas pendientes")
     args = parser.parse_args(argv)
+    # La consola de Windows usa cp1252: sin esto fallan los acentos y el emoji que
+    # MLflow imprime al cerrar un run.
+    for stream in (sys.stdout, sys.stderr):
+        if hasattr(stream, "reconfigure"):
+            stream.reconfigure(encoding="utf-8")
     commands = {"queue": _cmd_queue, "triage": _cmd_triage}
     try:
         return commands[args.command]()

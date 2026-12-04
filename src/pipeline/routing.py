@@ -5,6 +5,7 @@ from dataclasses import dataclass
 
 from src.guardrails.emergency_rules import EmergencyCategory, check_emergency
 from src.models import AppointmentRequest
+from src.observability.tracing import span
 
 EMERGENCY_MESSAGE = (
     "Posible emergencia detectada por reglas. Derivar de inmediato a una persona del "
@@ -26,7 +27,11 @@ def route[T](
     request: AppointmentRequest, normal_flow: Callable[[AppointmentRequest], T]
 ) -> EmergencyReferral | T:
     """Si alguna regla matchea, deriva; si no, recién ahí ejecuta el flujo normal (LLM)."""
-    check = check_emergency(request.text)
+    # El span no recibe el texto: solo qué reglas matchearon.
+    with span("reglas_emergencia", "GUARDRAIL") as rules_span:
+        check = check_emergency(request.text)
+        rules_span.set_outputs({"emergencia": check.is_emergency,
+                                "reglas": [m.rule_id for m in check.matches]})
     if check.is_emergency:
         return EmergencyReferral(
             request_id=request.id,
