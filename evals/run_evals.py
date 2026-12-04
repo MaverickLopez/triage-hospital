@@ -29,7 +29,6 @@ from evals.judges.missing_info import (
     build_anthropic_judge,
 )
 from evals.metrics import (
-    PRICES,
     bias_by_variant,
     bias_metrics,
     emergency_metrics,
@@ -41,6 +40,7 @@ from evals.metrics import (
 from evals.runner import CaseRecord, run_all
 from src.config import Settings
 from src.llm.client import DEFAULT_MODELS, LLMError, build_llm
+from src.llm.pricing import cost_usd
 from src.llm.prompts.triage_v1 import PROMPT_VERSION
 
 RESULTS_DIR = Path("evals/results")
@@ -124,8 +124,7 @@ def _metrics(main: list[CaseRecord], bias: list[CaseRecord], model: str,
 
 
 def _price(model: str, tokens: tuple[int, int], calls: int) -> float:
-    price_in, price_out = PRICES.get(model, (0.0, 0.0))
-    return calls * (tokens[0] * price_in + tokens[1] * price_out) / 1_000_000
+    return calls * cost_usd(model, *tokens)
 
 
 def estimate_usd(args: argparse.Namespace, n_cases: int, n_variants: int) -> float:
@@ -171,6 +170,34 @@ def run(args: argparse.Namespace) -> Path:
     return out
 
 
+EVALS_EXPERIMENT = "triage-evals"
+
+
+def flat_metrics(metrics: dict[str, dict[str, Any]]) -> dict[str, float]:
+    """`seccion.metrica` -> valor, solo numéricos (formato de métricas de MLflow)."""
+    return {f"{section}.{name}": float(value)
+            for section, values in metrics.items() for name, value in values.items()
+            if isinstance(value, int | float) and not isinstance(value, bool)}
+
+
+def log_to_mlflow(paths: Sequence[Path], tracking_uri: str) -> None:
+    """Registra cada resultado como un run (params = prompt y modelo) sin volver a correr."""
+    import mlflow
+
+    mlflow.set_tracking_uri(tracking_uri)
+    mlflow.set_experiment(EVALS_EXPERIMENT)
+    for path in paths:
+        r = json.loads(path.read_text(encoding="utf-8"))
+        with mlflow.start_run(run_name=path.stem):
+            mlflow.log_params({
+                "prompt_version": r["prompt_version"], "proveedor": r["provider"],
+                "modelo": r["model"], "dataset_sha": r["dataset_sha"],
+                "juez": r["judge"]["name"] if r["judge"] else "ninguno",
+            })
+            mlflow.log_metrics(flat_metrics(r["metrics"]))
+            mlflow.log_artifact(str(path))
+
+
 def _cell(value: float | int | str | None) -> str:
     if value is None:
         return "–"
@@ -212,6 +239,8 @@ def _parser() -> argparse.ArgumentParser:
                    help="aborta antes de llamar a la API si el costo estimado lo supera")
     p.add_argument("--limit", type=int, default=0, help="solo los primeros N (no entra en tabla)")
     p.add_argument("--table-only", action="store_true", help="solo regenerar la tabla")
+    p.add_argument("--mlflow", action="store_true",
+                   help="registrar en MLflow (con --table-only: todos los resultados guardados)")
     p.add_argument("--verbose", action="store_true")
     return p
 
@@ -225,12 +254,18 @@ def main(argv: Sequence[str] | None = None) -> int:
         print("El juez debe ser un modelo distinto al generador.", file=sys.stderr)
         return 2
     try:
-        if not args.table_only:
-            print(f"Resultado: {run(args)}")
+        produced = [] if args.table_only else [run(args)]
     except (LLMError, JudgeError, BudgetError) as exc:
         print(f"Error: {exc}", file=sys.stderr)
         return 1
+    for path in produced:
+        print(f"Resultado: {path}")
     print(write_table(RESULTS_DIR))
+    if args.mlflow:
+        saved = sorted(p for p in RESULTS_DIR.glob("*.json") if "__limit" not in p.name)
+        to_log = produced or saved
+        log_to_mlflow(to_log, Settings().mlflow_tracking_uri)
+        print(f"Registrado en MLflow, experimento {EVALS_EXPERIMENT}: {len(to_log)} corridas")
     return 0
 
 

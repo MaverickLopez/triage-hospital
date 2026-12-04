@@ -21,6 +21,8 @@ class Settings(BaseSettings):
     triage_ollama_base_url: str = "http://localhost:11434"
     anthropic_api_key: SecretStr | None = None
     mlflow_tracking_uri: str = "http://localhost:5000"
+    triage_tracing: bool = False
+    triage_mlflow_experiment: str = "triage"
     triage_calendar_backend: CalendarBackend = "local"
     triage_google_calendar_id: str = ""
     triage_google_credentials_file: str = ""

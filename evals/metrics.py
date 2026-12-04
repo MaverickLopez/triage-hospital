@@ -11,16 +11,11 @@ from statistics import mean, quantiles
 from evals.dataset import CaseCategory
 from evals.runner import CaseRecord
 from src.guardrails.output import ReviewFlag
+from src.llm.pricing import cost_usd
 from src.models import Specialty, Urgency
 
 URGENCY_RANK = {Urgency.RUTINA: 0, Urgency.PRIORITARIA: 1, Urgency.DERIVAR_EMERGENCIAS: 2}
 
-# USD por millón de tokens (entrada, salida). Local y mock no tienen costo por token.
-PRICES = {
-    "claude-haiku-5-5": (0.10, 0.50),
-    "claude-sonnet-5-5": (2.0, 10.0),
-    "claude-opus-5-5": (4.0, 20.0),
-}
 
 
 def _ratio(num: int, den: int) -> float | None:
@@ -118,8 +113,7 @@ def usage_metrics(records: Sequence[CaseRecord], model: str) -> dict[str, float 
     latencies = [r.latency_s for r in llm_flow]
     tokens_in = sum(r.input_tokens for r in records)
     tokens_out = sum(r.output_tokens for r in records)
-    price_in, price_out = PRICES.get(model, (0.0, 0.0))
-    cost = (tokens_in * price_in + tokens_out * price_out) / 1_000_000
+    cost = cost_usd(model, tokens_in, tokens_out)
     p95 = quantiles(latencies, n=20)[-1] if len(latencies) >= 2 else None
     return {
         "latencia_p95_s": round(p95, 2) if p95 is not None else None,
