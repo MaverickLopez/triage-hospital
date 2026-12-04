@@ -8,15 +8,37 @@ from pydantic import TypeAdapter, ValidationError
 
 from src.integrations.base import IntegrationError
 from src.pipeline.routing import EmergencyReferral
-from src.pipeline.triage import Proposal
+from src.pipeline.triage import ManualReview, Proposal, TriageOutcome
 
 _PROPOSALS = TypeAdapter(list[Proposal])
+_MANUAL = TypeAdapter(list[ManualReview])
 
 
 class ResultStore:
     def __init__(self, runtime_dir: Path) -> None:
         self._proposals_path = runtime_dir / "proposals.json"
         self._referrals_path = runtime_dir / "referrals.json"
+        self._manual_path = runtime_dir / "manual_reviews.json"
+
+    def save(self, outcome: TriageOutcome) -> None:
+        if isinstance(outcome, EmergencyReferral):
+            self.save_referral(outcome)
+        elif isinstance(outcome, Proposal):
+            self.save_proposal(outcome)
+        else:
+            self.save_manual(outcome)
+
+    def manual_reviews(self) -> list[ManualReview]:
+        if not self._manual_path.exists():
+            return []
+        try:
+            return _MANUAL.validate_json(self._manual_path.read_bytes())
+        except (OSError, ValidationError) as exc:
+            raise IntegrationError(f"{self._manual_path}: {exc}") from exc
+
+    def save_manual(self, review: ManualReview) -> None:
+        kept = [m for m in self.manual_reviews() if m.request_id != review.request_id]
+        self._write(self._manual_path, _MANUAL.dump_python([*kept, review], mode="json"))
 
     def proposals(self) -> list[Proposal]:
         if not self._proposals_path.exists():

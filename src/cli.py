@@ -15,7 +15,7 @@ from src.integrations.factory import build_request_source
 from src.llm.client import LLMError, build_llm
 from src.pipeline.routing import EmergencyReferral
 from src.pipeline.store import ResultStore
-from src.pipeline.triage import Proposal, triage_request
+from src.pipeline.triage import ManualReview, TriageOutcome, triage_request
 
 
 def _cmd_queue() -> int:
@@ -26,13 +26,16 @@ def _cmd_queue() -> int:
     return 0
 
 
-def _describe(result: EmergencyReferral | Proposal) -> str:
+def _describe(result: TriageOutcome) -> str:
     if isinstance(result, EmergencyReferral):
         return f"DERIVAR YA (reglas: {', '.join(result.rule_ids)})"
+    if isinstance(result, ManualReview):
+        return f"revisión manual sin sugerencia ({result.reason.value})"
     s = result.suggestion
+    flags = f" [{', '.join(f.value for f in result.flags)}]" if result.flags else ""
     return (
-        f"propuesta pendiente: {s.specialty.value} / {s.urgency.value} / "
-        f"{s.modality.value} (confianza {s.confidence:.2f})"
+        f"cola {result.queue.value}: {s.specialty.value} / {s.urgency.value} / "
+        f"{s.modality.value} (confianza {s.confidence:.2f}){flags}"
     )
 
 
@@ -42,10 +45,7 @@ def _cmd_triage() -> int:
     llm = build_llm(settings)
     for request in source.pending():
         result = triage_request(request, llm)
-        if isinstance(result, EmergencyReferral):
-            store.save_referral(result)
-        else:
-            store.save_proposal(result)
+        store.save(result)
         source.mark_triaged(request.id)
         print(f"  {request.id}  {_describe(result)}")
     return 0

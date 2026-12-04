@@ -13,7 +13,12 @@ from pydantic import BaseModel
 
 from src.config import Settings
 from src.llm.mock import mock_suggestion
-from src.llm.prompts.triage_v1 import PROMPT_VERSION, SYSTEM_PROMPT, USER_TEMPLATE
+from src.llm.prompts.triage_v1 import (
+    PROMPT_VERSION,
+    RETRY_NOTE,
+    SYSTEM_PROMPT,
+    USER_TEMPLATE,
+)
 from src.llm.schemas import TriageSuggestion
 
 DEFAULT_MODELS = {"mock": "mock-rules-v1", "ollama": "qwen2.5:7b", "anthropic": "claude-opus-5-5"}
@@ -35,13 +40,15 @@ class LLMResult:
 
 
 class TriageLLM(Protocol):
-    def suggest(self, text: str) -> LLMResult: ...
+    def suggest(self, text: str, retry_terms: tuple[str, ...] = ()) -> LLMResult:
+        """`retry_terms`: términos clínicos rechazados en el intento anterior."""
+        ...
 
 
 class MockTriageLLM:
     """Determinístico y sin red: para tests y para correr todo sin credenciales."""
 
-    def suggest(self, text: str) -> LLMResult:
+    def suggest(self, text: str, retry_terms: tuple[str, ...] = ()) -> LLMResult:
         return LLMResult(mock_suggestion(text), "mock", DEFAULT_MODELS["mock"], PROMPT_VERSION)
 
 
@@ -51,17 +58,26 @@ class LangChainTriageLLM:
     def __init__(self, provider: str, model_name: str, chat_model: BaseChatModel) -> None:
         self._provider = provider
         self._model_name = model_name
-        prompt = ChatPromptTemplate.from_messages(
-            [("system", SYSTEM_PROMPT), ("human", USER_TEMPLATE)]
-        )
         structured = chat_model.with_structured_output(
             TriageSuggestion, method="json_schema", include_raw=True
         )
-        self._chain = prompt | structured
+        first = ChatPromptTemplate.from_messages(
+            [("system", SYSTEM_PROMPT), ("human", USER_TEMPLATE)]
+        )
+        retry = ChatPromptTemplate.from_messages(
+            [("system", SYSTEM_PROMPT), ("human", f"{USER_TEMPLATE}\n\n{RETRY_NOTE}")]
+        )
+        self._chain = first | structured
+        self._retry_chain = retry | structured
 
-    def suggest(self, text: str) -> LLMResult:
+    def suggest(self, text: str, retry_terms: tuple[str, ...] = ()) -> LLMResult:
         try:
-            output: Any = self._chain.invoke({"text": text})
+            if retry_terms:
+                output: Any = self._retry_chain.invoke(
+                    {"text": text, "terms": ", ".join(retry_terms)}
+                )
+            else:
+                output = self._chain.invoke({"text": text})
         except Exception as exc:  # errores de red/proveedor, de cualquier SDK
             raise LLMError(f"{self._provider}: fallo al invocar el modelo: {exc}") from exc
         parsed, raw = output.get("parsed"), output.get("raw")
