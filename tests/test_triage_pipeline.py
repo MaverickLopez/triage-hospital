@@ -107,6 +107,7 @@ def test_cli_triage_processes_queue_and_stores_results(capsys, monkeypatch, tmp_
     assert main(["triage"]) == 0
     out = capsys.readouterr().out
     assert "q004  DERIVAR YA" in out
+    assert "posible_inyeccion" in out
     assert "DNI" not in out
     store = ResultStore(tmp_path)
     assert len(store.proposals()) == 5

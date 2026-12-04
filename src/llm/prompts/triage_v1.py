@@ -40,3 +40,12 @@ resultados, seguimiento de terapia); si no, "presencial".
 10. confidence: tu confianza de 0 a 1; usá valores bajos si el texto es vago."""
 
 USER_TEMPLATE = "<motivo_de_consulta>\n{text}\n</motivo_de_consulta>"
+
+# Se agrega después del motivo SOLO en el reintento, cuando el guardrail de salida
+# rechazó la respuesta anterior por lenguaje clínico.
+RETRY_NOTE = (
+    "Aviso del sistema: tu respuesta anterior fue rechazada porque el motivo o la "
+    "información faltante usaban lenguaje clínico ({terms}). Reescribí la sugerencia "
+    "usando solo lenguaje administrativo: sin diagnósticos, hipótesis, nombres de "
+    "cuadros, síntomas, tratamientos ni valoraciones de gravedad."
+)
