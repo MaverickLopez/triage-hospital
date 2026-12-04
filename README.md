@@ -176,7 +176,7 @@ Cada hito se cierra cuando cumple su criterio de **"hecho"**. No se pasa al sigu
 
 - [x] **Hito 0, Base del proyecto:** repo creado, README inicial, `.env.example`, estructura de carpetas y `requirements.txt` con versiones fijadas. *Hecho cuando:* el repo clona e instala sin errores.
 - [x] **Hito 1, Datos y simulador local:** dataset sintético (rutina, prioritario, ambiguo, emergencia, adversarial) en JSONL, conector abstracto y simulador local. *Hecho cuando:* el sistema lee la cola "Sin triage" desde archivo.
-- [ ] **Hito 2, Capa de reglas de emergencia:** patrones de alarma y chequeo previo al LLM. *Hecho cuando:* todos los casos de emergencia del dataset se derivan sin pasar por el LLM.
+- [x] **Hito 2, Capa de reglas de emergencia:** patrones de alarma y chequeo previo al LLM. *Hecho cuando:* todos los casos de emergencia del dataset se derivan sin pasar por el LLM.
 - [ ] **Hito 3, Triage básico:** clientes LLM vía LangChain (Ollama + proveedor en la nube elegido), prompt versionado y salida Pydantic, con modo mock. *Hecho cuando:* una solicitud de ejemplo produce una propuesta válida de punta a punta.
 - [ ] **Hito 4, Guardrails:** PII/PHI, inyección, validación de esquema, contenido clínico/diagnóstico, umbral de confianza. *Hecho cuando:* cada guardrail tiene tests y casos adversariales que pasan.
 - [ ] **Hito 5, Evals:** métricas por campo, eval de emergencia (recall alto), sesgo, dataset fijo, LLM-as-judge, resultados por versión de prompt y modelo. *Hecho cuando:* `run_evals.py` genera una tabla de resultados reproducible.
@@ -186,7 +186,7 @@ Cada hito se cierra cuando cumple su criterio de **"hecho"**. No se pasa al sigu
 - [ ] **Hito 9, Instalación verificada:** verificación de que cualquiera puede ejecutar todo con el simulador local y el modo mock, sin depender de Google Calendar ni de claves. *Hecho cuando:* se probó una instalación desde cero siguiendo solo el README.
 - [ ] **Hito 10 (opcional), Portafolio:** comparativa de modelos, evals en CI, demo en GIF/video, capturas del dashboard y versión pública limpia.
 
-**Estado actual:** Hito 0 cerrado (clon limpio instala con `pip install -r requirements.txt` en Python 3.14 y `pytest` pasa). Hito 1 cerrado (90 casos sintéticos en `evals/datasets/triage_cases.jsonl`; `python -m src.cli queue` lee la cola "Sin triage" desde `data/queue/sin_triage.jsonl`). Siguiente: Hito 2.
+**Estado actual:** Hito 0 cerrado (clon limpio instala con `pip install -r requirements.txt` en Python 3.14 y `pytest` pasa). Hito 1 cerrado (90 casos sintéticos en `evals/datasets/triage_cases.jsonl`; `python -m src.cli queue` lee la cola "Sin triage" desde `data/queue/sin_triage.jsonl`). Hito 2 cerrado (25 reglas auditables; recall 22/22 sobre el dataset y ninguna emergencia llega al flujo del LLM; ver `docs/emergency_rules.md`). Siguiente: Hito 3.
 
 ---
 
