@@ -18,7 +18,7 @@ from src.config import get_settings
 from src.integrations.base import IntegrationError
 from src.integrations.factory import build_request_source
 from src.llm.client import DEFAULT_MODELS, LLMError, build_llm
-from src.llm.prompts.triage_v2 import PROMPT_VERSION
+from src.llm.prompts.triage_v3 import PROMPT_VERSION
 from src.observability.metrics import RunStats, decision_metrics
 from src.observability.structured_log import configure_logging, log_event
 from src.observability.tracing import configure_tracing, flush, log_metrics, tracked_run

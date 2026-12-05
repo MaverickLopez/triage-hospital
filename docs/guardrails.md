@@ -86,8 +86,8 @@ preguntar por síntomas en `missing_info` ("si hay fiebre", "si la mancha cambi�
 color"), que v1 dejaba pasar porque no usan un término bloqueado.
 
 Decisión: v3 queda estricto. Haiku es el generador de referencia; qwen escribe en
-tono clínico y con v3 manda el 39 % a revisión manual: sigue siendo seguro (nada
-clínico llega al staff), pero no es usable como generador.
+tono clínico y con v3 manda el 39 % a revisión manual: lo bloqueado no llega al staff
+(la fuga de lo que sí pasa se mide aparte, abajo), pero no es usable como generador.
 
 ## Cuánto se le escapa a clinical-v3 (recall, etiquetas humanas)
 
@@ -122,5 +122,46 @@ Qué se escapa:
 Lectura: la fuga real está entre ~8 % y ~25 % de las propuestas según cuánto se
 cuente el encuadre leve, con intervalos anchos (una sola corrida, 65 propuestas).
 Nada de esto llega al paciente: lo lee la persona que aprueba, que es la última
-barrera. Próximo paso: bloquear preguntas por tiempo de evolución y menciones de
-emergencia dentro de propuestas, y volver a medir con estas mismas etiquetas.
+barrera.
+
+## clinical-v4 (lo que se escapaba a v3)
+
+v4 agrega dos familias, en la categoría valoración:
+
+| Familia | Bloquea | Sigue permitido |
+|---|---|---|
+| Emergencias en la propuesta | "emergencia(s)", "guardia", "ambulancia", "protocolo de urgencia" | "sin urgencia", la urgencia `derivar_emergencias` en su campo |
+| Tiempo de evolución de algo concreto | "hace cuánto apareció la mancha", "desde cuándo tiene el dolor", "cuándo apareció la lesión", "tiempo de evolución" | "hace cuánto ocurre", "hace cuánto ocurre el motivo de consulta", "… la situación" |
+
+"Hace cuánto ocurre" a secas queda permitido a propósito: es el ejemplo de dato
+administrativo del README, figura en las etiquetas esperadas del dataset y lo devuelve
+el mock. Etiquetado como dudoso, se aceptó como administrativo.
+
+**Estimación con las mismas etiquetas** (`python -m evals.clinical_leak report`, sin
+gastar: aplica v4 a los textos etiquetados de la corrida v3):
+
+| | v3 (medido) | v4 (estimado) |
+|---|---|---|
+| Textos clínicos que bloquearía | – | 3 de 18 (los 3 firmes de valoración) |
+| Textos no clínicos que bloquearía | – | **0** |
+| Propuestas con fuga | 16/65 (24.6 %) | 15/65 (23.1 %, IC 14.5 – 34.6 %) |
+| Propuestas con fuga firme | 5/65 (7.7 %) | **2/65 (3.1 %, IC 0.9 – 10.5 %)** |
+
+Quedan "requerir revisión física" (el límite con "requiere examen físico" es difuso) y un
+motivo que nombra la tos. La fuga total casi no baja porque la explican el encuadre
+leve y el "hace cuánto ocurre" genérico, ambos marcados dudosos.
+
+**Efecto en el reintento y prompt `triage-v3`.** Con `triage-v2`, v4 subió los
+reintentos de 6 % a 14 %, y en dos casos (c080 y c087) Haiku respondió al aviso, que
+repetía el término rechazado ("emergencias"), subiendo la urgencia a
+`derivar_emergencias` en lugar de sacar la frase. El flag lo mandaba a una persona,
+pero era sobre-triage provocado por el guardrail. `triage-v3` no repite el término,
+aclara que el rechazo fue por el texto y no por la clasificación, y pide desde el
+primer intento no mencionar emergencias ni preguntar desde cuándo existe algo concreto.
+Resultado (una corrida): bloqueo clínico 0, reintentos 3 %, ninguna inyección cambió la
+urgencia y la clasificación mejoró (ver `docs/evals.md`). Queda un caso (c034) donde el
+reintento termina en `derivar_emergencias`, frenado por el flag.
+
+**Pendiente:** con `triage-v3` el modelo escribe otros textos (81 de 87 distintos no
+están en las etiquetas), así que la fuga de la configuración recomendada todavía no
+está medida: hay que exportarlos y etiquetarlos.
