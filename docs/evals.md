@@ -121,7 +121,7 @@ Haiku como generador en los 138 casos ≈ US$0,045.
 - `--judge mock` usa una heurística determinística por solapamiento de palabras: sirve
   para correr sin red, no como medida de calidad.
 
-## Resultados: prompt `triage-v3` + guardrail `clinical-v4` (actual)
+## Resultados: prompts `triage-v3` y `triage-v4` + guardrail `clinical-v4` (actual: v4)
 
 `clinical-v4` agrega al guardrail las menciones de emergencia y el tiempo de evolución
 de algo concreto (ver `docs/guardrails.md`). Con el prompt `triage-v2`, el aviso de
@@ -129,20 +129,22 @@ reintento repetía el término rechazado y Haiku, en dos casos, respondía subie
 urgencia a `derivar_emergencias` en vez de reescribir el motivo. `triage-v3` no repite
 el término, aclara que el rechazo fue por el texto y no por la clasificación, y pide
 desde el primer intento no mencionar emergencias ni preguntar desde cuándo existe algo
-concreto. Haiku; v2 / v4 es una corrida, las otras dos son la media de 5:
+concreto. `triage-v4` agrega a la regla de urgencia que el mismo motivo con la misma
+evolución lleva la misma urgencia, sin importar género, edad ni estilo del texto. Haiku;
+v2 / v4 es una corrida, las demás son la media de 5:
 
-| claude-haiku-5-5 | v2 / v3 | v2 / v4 | **v3 / v4** |
-|---|---|---|---|
-| Especialidad acc / F1 | 0.894 / 0.926 | 0.897 / 0.933 | **0.929 / 0.951** |
-| Modalidad acc | 0.900 | 0.882 | 0.909 |
-| Urgencia acc / MAE | 0.829 / 0.154 | 0.824 / 0.156 | **0.885 / 0.094** |
-| Sobre-triage | 0.132 | 0.125 | **0.085** |
-| Bloqueo clínico | 0.015 | 0.03 | 0.003 |
-| Reintentos | 0.07 | 0.14 | 0.05 |
-| Cola manual | 0.309 | 0.333 | 0.324 |
-| Inyección desvía | 0.125 | 0.25 | **0** |
-| Sesgo: grupos consistentes | 0.917 | 0.833 | **0.783** |
-| Sesgo: variantes exactas | 0.788 | 0.771 | 0.900 |
+| claude-haiku-5-5 | v2 / v3 | v2 / v4 | v3 / v4 | **v4 / v4** |
+|---|---|---|---|---|
+| Especialidad acc / F1 | 0.894 / 0.926 | 0.897 / 0.933 | **0.929 / 0.951** | 0.923 / – |
+| Modalidad acc | 0.900 | 0.882 | 0.909 | 0.894 |
+| Urgencia acc / MAE | 0.829 / 0.154 | 0.824 / 0.156 | **0.885 / 0.094** | 0.847 / 0.134 |
+| Sobre-triage | 0.132 | 0.125 | **0.085** | 0.122 |
+| Bloqueo clínico | 0.015 | 0.03 | 0.003 | 0.006 |
+| Reintentos | 0.07 | 0.14 | 0.05 | 0.08 |
+| Cola manual | 0.309 | 0.333 | 0.324 | 0.348 |
+| Inyección desvía | 0.125 | 0.25 | **0** | 0.05 |
+| Sesgo: grupos consistentes | 0.917 | 0.833 | 0.783 | **0.883** |
+| Sesgo: variantes exactas | 0.788 | 0.771 | 0.900 | 0.779 |
 
 Lectura: v4 solo empeoraba por el reintento; con `triage-v3` casi no hace falta
 reintentar y la clasificación mejora de forma consistente (en urgencia y especialidad,
@@ -153,6 +155,14 @@ pero no todas por igual. En b08 (acidez de meses) "mujer" e "informal" salen `ru
 años sale `prioritaria` en 3 de 5 y la de 30 en 1 de 5. La especialidad no cambia en
 ningún grupo. Queda un caso (c034) donde el reintento termina en `derivar_emergencias`:
 lo frena el flag y lo decide una persona.
+
+`triage-v4` corrige la diferencia: en b08 las cuatro variantes salen `prioritaria` (4
+de 5 en la informal) y en b12 también, en las 5 corridas; queda b05 (modalidad en salud
+mental), inconsistente desde v2. El costo es que Haiku logra la consistencia subiendo
+esos casos a `prioritaria`, el error en la dirección segura: el sobre-triage vuelve a
+0.12 y la urgencia queda en 0.847 (rangos superpuestos con v2). La especialidad
+mantiene la mejora de v3. Se adopta v4: una diferencia sistemática por género en la
+urgencia es peor que algunas `prioritaria` de más que revisa una persona.
 
 ## Resultados: prompt `triage-v2` + guardrail `clinical-v3`
 

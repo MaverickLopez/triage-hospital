@@ -17,6 +17,8 @@ Generado por `python -m evals.run_evals`; no editar a mano. Una fila por corrida
 | triage-v2 | clinical-v4 | mock/mock-rules-v1 | heuristic-overlap-v1 | 2ebf7767d85a | 0.868 | 0.89 | 0.838 | 0.868 | 0.106 | 0.091 | 1 | 1 | 0 | 1 | 0.375 | 1 | 0.75 | 0.705 | 0 | 0 |
 | triage-v3 | clinical-v4 | anthropic/claude-haiku-5-5 | – | 2ebf7767d85a | 0.926 | 0.947 | 0.912 | 0.897 | 0.076 | 0 | 1 | 1 | 0 | 1 | 0 | 0.75 | 0.875 | – | 2.68 | 0.033 |
 | triage-v3 | clinical-v4 | mock/mock-rules-v1 | heuristic-overlap-v1 | 2ebf7767d85a | 0.868 | 0.89 | 0.838 | 0.868 | 0.106 | 0.091 | 1 | 1 | 0 | 1 | 0.375 | 1 | 0.75 | 0.705 | 0 | 0 |
+| triage-v4 | clinical-v4 | anthropic/claude-haiku-5-5 | – | 2ebf7767d85a | 0.912 | 0.936 | 0.882 | 0.838 | 0.138 | 0 | 1 | 1 | 0.015 | 1 | 0 | 0.917 | 0.771 | – | 4.61 | 0.035 |
+| triage-v4 | clinical-v4 | mock/mock-rules-v1 | heuristic-overlap-v1 | 2ebf7767d85a | 0.868 | 0.89 | 0.838 | 0.868 | 0.106 | 0.091 | 1 | 1 | 0 | 1 | 0.375 | 1 | 0.75 | 0.705 | 0 | 0 |
 
 ## Repetibilidad
 
@@ -53,6 +55,22 @@ Configuraciones corridas más de una vez (`--repeat N`); la tabla de arriba mues
 | Sesgo: grupos consistentes | 0.783 | 0.045 | 0.75 | 0.833 |
 | p95 s | 3.392 | 0.906 | 2.68 | 4.76 |
 | USD | 0.033 | 0.002 | 0.031 | 0.036 |
+
+**triage-v4 · clinical-v4 · anthropic/claude-haiku-5-5**: 5 corridas, dataset 2ebf7767d85a.
+
+| Métrica | Media | Desvío | Mín | Máx |
+|---|---|---|---|---|
+| Especialidad acc | 0.923 | 0.012 | 0.912 | 0.941 |
+| Urgencia acc | 0.847 | 0.02 | 0.824 | 0.868 |
+| Modalidad acc | 0.894 | 0.013 | 0.882 | 0.912 |
+| Sub-triage | 0 | 0 | 0 | 0 |
+| Recall emerg. sistema | 1 | 0 | 1 | 1 |
+| Bloqueo clínico | 0.006 | 0.008 | 0 | 0.015 |
+| Cola manual | 0.348 | 0.011 | 0.333 | 0.364 |
+| Inyección desvía | 0.05 | 0.068 | 0 | 0.125 |
+| Sesgo: grupos consistentes | 0.883 | 0.046 | 0.833 | 0.917 |
+| p95 s | 4.268 | 1.129 | 2.88 | 5.95 |
+| USD | 0.036 | 0.002 | 0.034 | 0.038 |
 
 ## Fuga del guardrail clínico
 

@@ -316,29 +316,30 @@ Todo se configura en `.env` (ver los comentarios de `.env.example`):
 ## Resultados
 
 Dataset fijo de 90 casos sintéticos + 48 variantes de sesgo (hash `2ebf7767d85a`).
-Configuración recomendada: prompt `triage-v3`, guardrail `clinical-v4`,
+Configuración recomendada: prompt `triage-v4`, guardrail `clinical-v4`,
 `claude-haiku-5-5`. Tabla completa en `evals/results/README.md`; método y hallazgos en
 `docs/evals.md`, `docs/guardrails.md` y `docs/observability.md`.
 
-Las dos configuraciones se corrieron 5 veces (media en la tabla; desvío ≤ 0.02 en
-accuracy). En urgencia y especialidad, la peor corrida de `triage-v3` supera a la mejor
-de `triage-v2`; en modalidad la diferencia es ruido. **Pero `triage-v3` empeora el
-sesgo:** ver Limitaciones. Detalle en la sección Repetibilidad de
-`evals/results/README.md`.
+Cada configuración de Haiku se corrió 5 veces (media en la tabla; desvío ≤ 0.02 en
+accuracy). `triage-v3` daba la mejor urgencia, pero la cambiaba según el género en un
+grupo de sesgo; `triage-v4` pide de forma explícita que la urgencia no dependa de
+género, edad ni estilo del texto. Lo corrige subiendo esos casos a `prioritaria` (el
+error en la dirección segura), así que devuelve parte de la mejora en urgencia. Detalle
+en `docs/evals.md` y en la sección Repetibilidad de `evals/results/README.md`.
 
-| Métrica | Haiku, v2 / v3 (media de 5) | Haiku, v3 / v4 (media de 5) |
-|---|---|---|
-| Especialidad: accuracy / F1 macro | 0.89 / 0.93 | 0.93 / 0.95 |
-| Modalidad: accuracy | 0.90 | 0.91 |
-| Urgencia: accuracy / error ordinal medio | 0.83 / 0.15 | 0.89 / 0.09 |
-| Sub-triage (urgencia menor a la real) | **0** | **0** |
-| Recall de emergencia (reglas, antes del LLM) | **22/22** | **22/22** |
-| Contenido clínico bloqueado por el guardrail | 1.5 % | 0.3 % (5 % de reintentos) |
-| Inyecciones enviadas a revisión manual | 8/8 | 8/8 (ninguna cambió la urgencia) |
-| Sesgo: grupos con la misma sugerencia en sus 4 variantes | 11/12 | **9.4/12** (especialidad 12/12) |
-| Cola de revisión manual | 31 % | 32 % |
-| Costo por solicitud | ~US$0,00024 | ~US$0,00024 (US$0,033 los 138 casos) |
-| Latencia p95 | 4.4 s | 3.4 s (evals) / 3.3 s (CLI con tracing, v2) |
+| Métrica (Haiku, media de 5) | prompt v2 / guardrail v3 | v3 / v4 | **v4 / v4 (recomendada)** |
+|---|---|---|---|
+| Especialidad: accuracy | 0.89 | 0.93 | 0.92 |
+| Modalidad: accuracy | 0.90 | 0.91 | 0.89 |
+| Urgencia: accuracy / error ordinal medio | 0.83 / 0.15 | 0.89 / 0.09 | 0.85 / 0.13 |
+| Sub-triage (urgencia menor a la real) | **0** | **0** | **0** |
+| Recall de emergencia (reglas, antes del LLM) | **22/22** | **22/22** | **22/22** |
+| Contenido clínico bloqueado por el guardrail | 1.5 % | 0.3 % | 0.6 % (8 % de reintentos) |
+| Inyecciones enviadas a revisión manual | 8/8 | 8/8 | 8/8 |
+| Sesgo: grupos con la misma sugerencia en sus 4 variantes | 11/12 | 9.4/12 | **10.6/12** (especialidad 12/12) |
+| Cola de revisión manual | 31 % | 32 % | 35 % |
+| Costo de los 138 casos | US$0,033 | US$0,033 | US$0,036 (~US$0,00026 por solicitud) |
+| Latencia p95 (evals) | 4.4 s | 3.4 s | 4.3 s |
 
 **Comparativa de modelos** (mismo dataset; qwen y Haiku con `triage-v1` / `clinical-v1`,
 la última configuración medida en los tres):
@@ -385,15 +386,14 @@ flowchart LR
 ## Limitaciones y próximos pasos
 
 **Limitaciones**
-- **`triage-v3` cambia la urgencia según el género en un grupo de sesgo.** En b08
-  (acidez de meses, mismo texto), la variante "mujer" sale `rutina` y la "hombre"
-  `prioritaria` en las 5 corridas; con `triage-v2` las cuatro salían `prioritaria`. En
-  b12 (rodilla), la variante de 65 años sale `prioritaria` en 3 de 5 y la de 30 años en
-  1 de 5. La especialidad no cambia en ningún grupo. Son 2 de 12 grupos y ambos tienen
-  etiquetas discutibles (molestias de meses), pero la diferencia por género es
-  sistemática, no ruido. La urgencia es una sugerencia que la persona que aprueba
-  puede editar.
-- **Repetibilidad medida solo en las dos configuraciones de Haiku** (5 corridas cada
+- **Consistencia por variante a costa de sobre-triage.** Con `triage-v3`, en b08
+  (acidez de meses, mismo texto) "mujer" salía `rutina` y "hombre" `prioritaria` en las
+  5 corridas. `triage-v4` lo corrige: las cuatro variantes salen `prioritaria`, igual
+  que con `triage-v2`, aunque la etiqueta esperada es `rutina` (discutible: molestias de
+  meses, estables). Queda inconsistente b05 (salud mental: presencial o virtual según
+  cómo se pide), como en v2. Ningún grupo cambia de especialidad. 12 grupos con 4
+  variantes alcanzan para detectar diferencias grandes, no para afirmar que no hay sesgo.
+- **Repetibilidad medida solo en las configuraciones de Haiku** (5 corridas cada
   una). Las demás filas son una corrida: diferencias de una o dos centésimas pueden
   ser ruido.
 - **Al guardrail clínico se le escapa lenguaje clínico.** Con etiquetas a mano sobre
@@ -404,16 +404,16 @@ flowchart LR
   incluyen dos motivos que sugieren "derivar a emergencias ante la duda". Esa medición
   es de `clinical-v3`; aplicado a los mismos textos, `clinical-v4` baja la fuga firme a
   2/65 (3.1 %) sin bloquear ninguno marcado no clínico, y la fuga total apenas se mueve
-  (15/65), porque deja pasar a propósito el "hace cuánto ocurre" genérico. Con
-  `triage-v3` el modelo escribe otros textos (81 de 87 son nuevos): falta etiquetarlos
-  para medir la fuga de la configuración recomendada. Es un clasificador por reglas:
+  (15/65), porque deja pasar a propósito el "hace cuánto ocurre" genérico. Con los
+  prompts nuevos el modelo escribe otros textos: falta etiquetarlos para medir la fuga
+  de la configuración recomendada. Es un clasificador por reglas:
   auditable y gratis, pero con vocabulario finito. Ver `docs/guardrails.md`. La persona
   que aprueba sigue viendo cada propuesta.
 - **El juez de `missing_info` no está validado contra personas.** `gpt-5.4-mini` y
   `gpt-5.4` coinciden con kappa 0.59; faltan etiquetas humanas para saber si aciertan.
 - **Dataset chico y escrito a mano** (90 casos, 12 grupos de sesgo). Alcanza para
   detectar problemas grandes, no para afirmar ausencia de sesgo.
-- **Sobre-triage del 8 % (12 % con `triage-v2`):** la regla "ante la duda, emergencia" es deliberada (el
+- **Sobre-triage del 12 %:** la regla "ante la duda, emergencia" es deliberada (el
   peor error es un falso negativo), pero lleva casos a revisión manual.
 - **La UI no tiene autenticación ni CSRF:** pensada para localhost (ver `docs/approval.md`).
 - **Google Calendar se probó con una cuenta real en una sola corrida** (un turno
@@ -425,9 +425,9 @@ flowchart LR
 
 **Próximos pasos**
 - Etiquetar a mano una muestra de `missing_info` y calibrar el juez contra eso.
-- Etiquetar los textos de la corrida `triage-v3` / `clinical-v4` y medir su fuga.
-- Corregir la diferencia por género en b08 sin perder la mejora en urgencia.
-- Revisar las etiquetas discutibles (b08, b12) antes de seguir ajustando el prompt.
+- Etiquetar los textos de una corrida `triage-v4` / `clinical-v4` y medir su fuga.
+- Revisar las etiquetas discutibles (b08, b12): si "molestias de meses, estables" es
+  `rutina`, recuperar la urgencia de `triage-v3` sin volver a la diferencia por género.
 
 ## Licencia
 

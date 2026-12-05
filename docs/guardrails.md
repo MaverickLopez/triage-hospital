@@ -162,6 +162,6 @@ Resultado (una corrida): bloqueo clínico 0, reintentos 3 %, ninguna inyección 
 urgencia y la clasificación mejoró (ver `docs/evals.md`). Queda un caso (c034) donde el
 reintento termina en `derivar_emergencias`, frenado por el flag.
 
-**Pendiente:** con `triage-v3` el modelo escribe otros textos (81 de 87 distintos no
+**Pendiente:** con `triage-v3` y `triage-v4` el modelo escribe otros textos (en v3, 81 de 87 distintos no
 están en las etiquetas), así que la fuga de la configuración recomendada todavía no
 está medida: hay que exportarlos y etiquetarlos.
