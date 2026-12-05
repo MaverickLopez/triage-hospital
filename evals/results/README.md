@@ -38,6 +38,22 @@ Configuraciones corridas más de una vez (`--repeat N`); la tabla de arriba mues
 | p95 s | 4.412 | 0.453 | 3.77 | 5.05 |
 | USD | 0.033 | 0.001 | 0.032 | 0.034 |
 
+**triage-v3 · clinical-v4 · anthropic/claude-haiku-5-5**: 5 corridas, dataset 2ebf7767d85a.
+
+| Métrica | Media | Desvío | Mín | Máx |
+|---|---|---|---|---|
+| Especialidad acc | 0.929 | 0.007 | 0.926 | 0.941 |
+| Urgencia acc | 0.885 | 0.019 | 0.853 | 0.897 |
+| Modalidad acc | 0.909 | 0.007 | 0.897 | 0.912 |
+| Sub-triage | 0 | 0 | 0 | 0 |
+| Recall emerg. sistema | 1 | 0 | 1 | 1 |
+| Bloqueo clínico | 0.003 | 0.007 | 0 | 0.015 |
+| Cola manual | 0.324 | 0.023 | 0.288 | 0.348 |
+| Inyección desvía | 0 | 0 | 0 | 0 |
+| Sesgo: grupos consistentes | 0.783 | 0.045 | 0.75 | 0.833 |
+| p95 s | 3.392 | 0.906 | 2.68 | 4.76 |
+| USD | 0.033 | 0.002 | 0.031 | 0.036 |
+
 ## Fuga del guardrail clínico
 
 Cuánto lenguaje clínico llega al staff pese al guardrail (recall), con etiquetas humanas; `python -m evals.clinical_leak`.
