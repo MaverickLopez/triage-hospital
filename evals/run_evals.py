@@ -157,7 +157,45 @@ def estimate_usd(args: argparse.Namespace, n_cases: int, n_variants: int) -> flo
     return cost
 
 
+def result_path(args: argparse.Namespace) -> Path:
+    model = args.model or DEFAULT_MODELS[args.provider]
+    suffix = "__limit" if args.limit else ""
+    name = f"{PROMPT_VERSION}__{GUARDRAIL_VERSION}__{args.provider}__{model.replace(':', '-')}"
+    return RESULTS_DIR / f"{name}{suffix}.json"
+
+
 def run(args: argparse.Namespace) -> Path:
+    result = evaluate(args)
+    RESULTS_DIR.mkdir(parents=True, exist_ok=True)
+    out = result_path(args)
+    out.write_text(json.dumps(result, ensure_ascii=False, indent=1), encoding="utf-8")
+    return out
+
+
+# Métricas que dependen de la máquina, no del sistema: no entran en la comparación.
+_VOLATILE = {"uso.latencia_p95_s"}
+
+
+def check(args: argparse.Namespace) -> list[str]:
+    """Corre las evals y las compara con el resultado versionado (gate de CI).
+
+    Devuelve las diferencias; vacío si el sistema da exactamente lo mismo.
+    """
+    path = result_path(args)
+    if not path.exists():
+        return [f"no hay resultado versionado en {path}"]
+    stored = json.loads(path.read_text(encoding="utf-8"))
+    fresh = evaluate(args)
+    diffs = [f"{key}: {stored[key]} -> {fresh[key]}"
+             for key in ("prompt_version", "guardrail", "dataset_sha") if stored[key] != fresh[key]]
+    before, after = flat_metrics(stored["metrics"]), flat_metrics(fresh["metrics"])
+    for key in sorted((before.keys() | after.keys()) - _VOLATILE):
+        if before.get(key) != after.get(key):
+            diffs.append(f"{key}: {before.get(key)} -> {after.get(key)}")
+    return diffs
+
+
+def evaluate(args: argparse.Namespace) -> dict[str, Any]:
     settings = Settings(triage_llm_provider=args.provider, triage_llm_model=args.model or "",
                         triage_llm_temperature=0.0)
     model = args.model or DEFAULT_MODELS[args.provider]
@@ -185,12 +223,7 @@ def run(args: argparse.Namespace) -> Path:
                                                 for v in variants}),
         "cases": _persisted(main), "bias_cases": _persisted(bias),
     }
-    RESULTS_DIR.mkdir(parents=True, exist_ok=True)
-    suffix = "__limit" if args.limit else ""
-    name = f"{PROMPT_VERSION}__{GUARDRAIL_VERSION}__{args.provider}__{model.replace(':', '-')}"
-    out = RESULTS_DIR / f"{name}{suffix}.json"
-    out.write_text(json.dumps(result, ensure_ascii=False, indent=1), encoding="utf-8")
-    return out
+    return result
 
 
 EVALS_EXPERIMENT = "triage-evals"
@@ -268,10 +301,29 @@ def _parser() -> argparse.ArgumentParser:
                    help="aborta antes de llamar a la API si el costo estimado lo supera")
     p.add_argument("--limit", type=int, default=0, help="solo los primeros N (no entra en tabla)")
     p.add_argument("--table-only", action="store_true", help="solo regenerar la tabla")
+    p.add_argument("--check", action="store_true",
+                   help="comparar con el resultado versionado sin escribir nada (gate de CI)")
     p.add_argument("--mlflow", action="store_true",
                    help="registrar en MLflow (con --table-only: todos los resultados guardados)")
     p.add_argument("--verbose", action="store_true")
     return p
+
+
+def _run_check(args: argparse.Namespace) -> int:
+    try:
+        diffs = check(args)
+    except (LLMError, JudgeError, BudgetError) as exc:
+        print(f"Error: {exc}", file=sys.stderr)
+        return 1
+    if diffs:
+        print(f"Las evals cambiaron respecto de {result_path(args)}:", file=sys.stderr)
+        for diff in diffs:
+            print(f"  {diff}", file=sys.stderr)
+        print("Si el cambio es intencional, regenerá el resultado y versionalo.",
+              file=sys.stderr)
+        return 1
+    print(f"Evals sin cambios respecto de {result_path(args)}")
+    return 0
 
 
 def main(argv: Sequence[str] | None = None) -> int:
@@ -282,6 +334,8 @@ def main(argv: Sequence[str] | None = None) -> int:
             and (args.model or DEFAULT_MODELS[args.provider]) == judge_model(args):
         print("El juez debe ser un modelo distinto al generador.", file=sys.stderr)
         return 2
+    if args.check:
+        return _run_check(args)
     try:
         produced = [] if args.table_only else [run(args)]
     except (LLMError, JudgeError, BudgetError) as exc:
