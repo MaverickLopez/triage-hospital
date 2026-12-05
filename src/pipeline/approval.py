@@ -18,7 +18,7 @@ from pydantic import BaseModel, ConfigDict, Field
 
 from src.guardrails.pii import mask_pii
 from src.integrations.base import BookingRequest, CalendarConnector
-from src.models import Modality, Specialty, Urgency
+from src.models import Classification, Urgency
 from src.observability.structured_log import log_event
 from src.pipeline.store import ResultStore
 from src.pipeline.triage import ManualReview, Proposal, ProposalStatus
@@ -28,14 +28,6 @@ MAX_NOTE_CHARS = 300
 
 class DecisionError(Exception):
     """La decisión no se puede aplicar (no existe, ya fue decidida o no es agendable)."""
-
-
-class Classification(BaseModel):
-    model_config = ConfigDict(frozen=True)
-
-    specialty: Specialty
-    urgency: Urgency
-    modality: Modality
 
 
 class Feedback(BaseModel):
@@ -105,7 +97,7 @@ class ApprovalService:
         review = self._pending_manual(request_id)
         event_id = self._book(request_id, final)
         decided = review.model_copy(update={"status": ProposalStatus.EDITADA,
-                                            "event_id": event_id,
+                                            "event_id": event_id, "final": final,
                                             "decided_at": self._clock()})
         self._store.save_manual(decided)
         self._record_manual(decided, final, note)
@@ -152,8 +144,8 @@ class ApprovalService:
                        status: ProposalStatus, note: str) -> Proposal:
         # Primero la agenda: si falla, la propuesta sigue pendiente.
         event_id = self._book(proposal.request_id, final)
-        decided = proposal.model_copy(
-            update={"status": status, "event_id": event_id, "decided_at": self._clock()})
+        decided = proposal.model_copy(update={"status": status, "event_id": event_id,
+                                              "final": final, "decided_at": self._clock()})
         self._store.save_proposal(decided)
         self._record(decided, final, event_id, note)
         return decided

@@ -36,6 +36,16 @@ class Modality(StrEnum):
     VIRTUAL = "virtual"
 
 
+class Classification(BaseModel):
+    """Especialidad, urgencia y modalidad con las que una persona agendó el turno."""
+
+    model_config = ConfigDict(frozen=True)
+
+    specialty: Specialty
+    urgency: Urgency
+    modality: Modality
+
+
 class Channel(StrEnum):
     WEB = "web"
     WHATSAPP = "whatsapp"

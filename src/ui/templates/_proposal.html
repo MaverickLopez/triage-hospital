@@ -9,7 +9,15 @@
     {% else %}
       <span class="result ok">{{ item.status.value|capitalize }} · turno {{ item.event_id }}</span>
     {% endif %}
-    <span>{{ item.suggestion.specialty.value }} / {{ item.suggestion.urgency.value }} / {{ item.suggestion.modality.value }} (sugerencia)</span>
+    {% set s = item.suggestion %}
+    {% set suggested = s.specialty.value ~ " / " ~ s.urgency.value ~ " / " ~ s.modality.value %}
+    {% if item.final %}
+      {% set booked = item.final.specialty.value ~ " / " ~ item.final.urgency.value ~ " / " ~ item.final.modality.value %}
+      <span class="final">Agendado: {{ booked }}</span>
+      {% if booked != suggested %}<span class="was">sugerencia: {{ suggested }}</span>{% endif %}
+    {% else %}
+      <span>{{ suggested }} (sugerencia)</span>
+    {% endif %}
   </div>
 </article>
 {% else %}

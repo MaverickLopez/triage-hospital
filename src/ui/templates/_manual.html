@@ -8,6 +8,7 @@
       <span class="result no">Rechazada: no se tocó la agenda</span>
     {% else %}
       <span class="result ok">Clasificada a mano · turno {{ item.event_id }}</span>
+      {% if item.final %}<span class="final">Agendado: {{ item.final.specialty.value }} / {{ item.final.urgency.value }} / {{ item.final.modality.value }}</span>{% endif %}
     {% endif %}
   </div>
 </article>

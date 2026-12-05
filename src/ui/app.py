@@ -19,8 +19,8 @@ from fastapi.templating import Jinja2Templates
 from src.config import Settings, get_settings
 from src.integrations.base import CalendarConnector, IntegrationError
 from src.integrations.factory import build_calendar
-from src.models import Modality, Specialty, Urgency
-from src.pipeline.approval import ApprovalService, Classification, DecisionError
+from src.models import Classification, Modality, Specialty, Urgency
+from src.pipeline.approval import ApprovalService, DecisionError
 from src.pipeline.store import ResultStore
 from src.pipeline.triage import ManualReview, Proposal, ProposalStatus, ReviewQueue
 
