@@ -13,7 +13,7 @@ from pydantic import BaseModel
 
 from src.config import Settings
 from src.llm.mock import mock_suggestion
-from src.llm.prompts.triage_v3 import (
+from src.llm.prompts.triage_v4 import (
     PROMPT_VERSION,
     RETRY_NOTE,
     SYSTEM_PROMPT,
