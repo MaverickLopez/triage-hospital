@@ -18,7 +18,14 @@ from src.guardrails.emergency_rules import normalize
 # v2: agregó relato clínico en tercera persona, actos médicos y valoración de
 # urgencia, pero también tipos de turno ("requiere control"): bloqueó el 53 % en qwen.
 # v3: lo mismo sin los tipos de turno ni "sin urgencia". Ver docs/guardrails.md.
-GUARDRAIL_VERSION = "clinical-v3"
+# v4: agrega lo que se le escapaba a v3 según etiquetas humanas (evals/labels): el
+# tiempo de evolución de un síntoma o lesión concretos ("hace cuánto apareció la
+# mancha") y las menciones de emergencia dentro de una propuesta. "Hace cuánto
+# ocurre" a secas sigue permitido: es el dato administrativo de ejemplo del README.
+GUARDRAIL_VERSION = "clinical-v4"
+
+# Sustantivos administrativos que pueden seguir a "hace cuánto…" sin nombrar un síntoma.
+_ADMIN_NOUNS = r"motivo|consulta|situacion|problema|pedido|solicitud|turno|tramite"
 
 
 class ClinicalCategory(StrEnum):
@@ -52,6 +59,15 @@ _RULES: tuple[tuple[ClinicalCategory, str], ...] = (
      r"|inmediat\w*|urgente\w*"
      r"|(requiere|necesita|amerita|precisa)( ser)? (una |un )?(evaluacion|valoracion"
      r"|evaluad\w*|atendid\w*|vist[oa]))\b"),
+    (ClinicalCategory.VALORACION,
+     # v4. Que la persona necesita emergencias lo deciden las reglas antes del LLM, o
+     # quien aprueba: una propuesta de turno no lo sugiere ni lo descarta.
+     r"\b(emergencias?|guardia|ambulancia|protocolo de urgencia"
+     # v4. Tiempo de evolución de algo concreto: "hace cuánto (tiempo) apareció la
+     # mancha", "desde cuándo tiene el dolor". No: "hace cuánto ocurre (el motivo)".
+     rf"|(hace cuanto|desde cuando)( tiempo)?( \w+){{0,2}} (el|la|los|las|ese|esa|esos|esas)"
+     rf" (?!(?:{_ADMIN_NOUNS})\b)\w+"
+     r"|tiempo de evolucion|cuando (aparecio|empezo|comenzo|surgio))\b"),
     (ClinicalCategory.ENCUADRE_CLINICO,
      r"\b(presenta|sintoma\w*|sintomatologia|signos?|evolucion clinica|el cuadro"
      # Relato clínico en tercera persona y actos médicos sobre el paciente.

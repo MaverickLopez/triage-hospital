@@ -28,6 +28,8 @@ from collections.abc import Sequence
 from pathlib import Path
 from typing import Any
 
+from src.guardrails.clinical_content import GUARDRAIL_VERSION, find_clinical_language
+
 LABELS_PATH = Path("evals/labels/clinical_leak.csv")
 REPORT_PATH = Path("evals/results/clinical_leak/fuga.json")
 COLUMNS = ["id", "campo", "veces", "texto", "clinico", "categoria", "nota"]
@@ -129,9 +131,13 @@ def report(labels: Path = LABELS_PATH) -> dict[str, Any]:
     source = json.loads(meta_path.read_text(encoding="utf-8"))
     faltas: dict[str, list[str]] = source.pop("faltas")
     proposals: list[str] = source.pop("propuestas")
-    texts = clinical_texts = firm_texts = 0
+    texts = clinical_texts = firm_texts = caught_texts = false_pos_texts = 0
     leaked: set[str] = set()
     firm: set[str] = set()
+    # Lo mismo, contando como frenado lo que el guardrail actual bloquearía hoy (los
+    # textos son de la corrida etiquetada: es una estimación, no una corrida nueva).
+    residual: set[str] = set()
+    residual_firm: set[str] = set()
     by_field: Counter[str] = Counter()
     by_category: Counter[str] = Counter()
     for r in rows:
@@ -142,14 +148,24 @@ def report(labels: Path = LABELS_PATH) -> dict[str, Any]:
                              f"usá una de {', '.join(CATEGORIES)}")
         ids = [r["id"]] if r["campo"] == "motivo" else faltas[r["id"]]
         texts += len(ids)
+        blocked = bool(find_clinical_language(r["texto"]))
+        if blocked and not is_clinical:
+            false_pos_texts += len(ids)
         if is_clinical:
             clinical_texts += len(ids)
             leaked.update(ids)
             by_field[r["campo"]] += len(ids)
             by_category[cat] += len(ids)
-            if DOUBTFUL not in r["nota"].lower():
+            is_firm = DOUBTFUL not in r["nota"].lower()
+            if is_firm:
                 firm_texts += len(ids)
                 firm.update(ids)
+            if blocked:
+                caught_texts += len(ids)
+            else:
+                residual.update(ids)
+                if is_firm:
+                    residual_firm.update(ids)
     n_prop = len(proposals)
     return {
         "fuente": source,
@@ -168,6 +184,18 @@ def report(labels: Path = LABELS_PATH) -> dict[str, Any]:
         "fuga_propuestas_firme": round(len(firm) / n_prop, 4),
         "fuga_propuestas_firme_ic95": [round(x, 4) for x in wilson(len(firm), n_prop)],
         "ids_con_fuga_firme": sorted(firm),
+        "guardrail_actual": {
+            "version": GUARDRAIL_VERSION,
+            "textos_clinicos_bloqueados": caught_texts,
+            "textos_no_clinicos_bloqueados": false_pos_texts,
+            "propuestas_con_fuga": len(residual),
+            "fuga_propuestas": round(len(residual) / n_prop, 4),
+            "fuga_propuestas_ic95": [round(x, 4) for x in wilson(len(residual), n_prop)],
+            "propuestas_con_fuga_firme": len(residual_firm),
+            "fuga_propuestas_firme": round(len(residual_firm) / n_prop, 4),
+            "fuga_propuestas_firme_ic95": [round(x, 4) for x in wilson(len(residual_firm), n_prop)],
+            "ids_con_fuga": sorted(residual),
+        },
     }
 
 
@@ -199,6 +227,19 @@ def render(result: dict[str, Any]) -> str:
     if result["por_categoria"]:
         cats = ", ".join(f"{k} {v}" for k, v in result["por_categoria"].items())
         lines += ["", f"Por categoría: {cats}."]
+    now = result.get("guardrail_actual")
+    if now and now["version"] != src.get("guardrail"):
+        lo_r, hi_r = now["fuga_propuestas_ic95"]
+        lo_rf, hi_rf = now["fuga_propuestas_firme_ic95"]
+        lines += [
+            "", f"Con `{now['version']}` sobre los mismos textos (estimación: no es una "
+            f"corrida nueva): bloquearía {now['textos_clinicos_bloqueados']} textos clínicos "
+            f"y {now['textos_no_clinicos_bloqueados']} no clínicos. Fuga restante: "
+            f"{now['propuestas_con_fuga']}/{result['propuestas']} propuestas "
+            f"({pct(now['fuga_propuestas'])}, IC {pct(lo_r)} – {pct(hi_r)}); sin las dudosas, "
+            f"{now['propuestas_con_fuga_firme']}/{result['propuestas']} "
+            f"({pct(now['fuga_propuestas_firme'])}, IC {pct(lo_rf)} – {pct(hi_rf)}).",
+        ]
     return "\n".join(lines)
 
 

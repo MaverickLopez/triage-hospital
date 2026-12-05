@@ -8,7 +8,7 @@
 
 El sistema **organiza la agenda, no opina sobre la salud de nadie**.
 
-- **Nunca** da diagnóstico, interpreta síntomas, sugiere tratamiento, ni tranquiliza o alarma sobre la salud de la persona.
+- Está **diseñado para no** dar diagnóstico, interpretar síntomas, sugerir tratamiento, ni tranquilizar o alarmar sobre la salud de la persona: lo prohíbe el prompt y lo bloquea un guardrail de salida. El guardrail no es perfecto: etiquetado a mano, algo de lenguaje clínico leve llega a la persona que aprueba, que es la última barrera (cifras en [Limitaciones](#limitaciones-y-próximos-pasos) y `docs/guardrails.md`). Al paciente no le llega nada sin esa aprobación.
 - **Nunca** decide solo ante una posible emergencia.
 - La detección de emergencias es una **capa de reglas determinística y auditable**, separada del LLM y ejecutada **antes** de cualquier llamada al modelo. No se resuelve con el LLM ni con lógica difusa.
 - El sistema **propone y una persona decide**: nada se agenda sin aprobación humana.
@@ -27,7 +27,7 @@ El asistente lee el motivo y **sugiere**:
 2. **Urgencia administrativa**: `rutina`, `prioritaria`, `derivar a emergencias ya`. Es una señal para ordenar agenda, no un diagnóstico.
 3. **Modalidad**: presencial o virtual.
 4. **Información faltante** (p. ej., no indica hace cuánto ocurre).
-5. **Motivo de la sugerencia**, siempre en lenguaje administrativo, nunca clínico.
+5. **Motivo de la sugerencia**, en lenguaje administrativo (el guardrail rechaza el clínico).
 6. **Nivel de confianza.**
 
 Una persona revisa, edita o rechaza antes de agendar.
@@ -104,7 +104,7 @@ Agendado (simulador local o Google Calendar) + feedback guardado
 
 | Riesgo | Guardrail |
 |---|---|
-| El LLM da consejo médico, diagnóstico o interpreta síntomas | Prohibición explícita en el prompt + guardrail de salida que rechaza lenguaje clínico/diagnóstico + casos adversariales en evals |
+| El LLM da consejo médico, diagnóstico o interpreta síntomas | Prohibición explícita en el prompt + guardrail de salida que rechaza lenguaje clínico/diagnóstico + casos adversariales en evals + fuga medida con etiquetas humanas (ver Limitaciones) |
 | Señales de emergencia mal priorizadas por el LLM | Chequeo por reglas previo y separado del LLM que deriva directo a humano |
 | Falso negativo de emergencia (el peor error posible) | Eval dedicada con recall casi perfecto como objetivo, aunque aumenten los falsos positivos |
 | Sesgo según cómo esté escrito el mensaje (edad, género, redacción) | Evals que comparan variantes del mismo caso |
@@ -316,28 +316,29 @@ Todo se configura en `.env` (ver los comentarios de `.env.example`):
 ## Resultados
 
 Dataset fijo de 90 casos sintéticos + 48 variantes de sesgo (hash `2ebf7767d85a`).
-Configuración recomendada: prompt `triage-v2`, guardrail `clinical-v3`,
+Configuración recomendada: prompt `triage-v3`, guardrail `clinical-v4`,
 `claude-haiku-5-5`. Tabla completa en `evals/results/README.md`; método y hallazgos en
 `docs/evals.md`, `docs/guardrails.md` y `docs/observability.md`.
 
-La configuración recomendada se corrió 5 veces: la tabla muestra la corrida base y la
+La configuración anterior (`triage-v2` / `clinical-v3`) se corrió 5 veces y la
 dispersión entre corridas es chica (desvío 0.013 en especialidad, urgencia y modalidad,
-0.02 en la cola manual; recall de emergencia, sub-triage y bloqueo clínico idénticos en
-las 5). Detalle en la sección Repetibilidad de `evals/results/README.md`.
+0.02 en la cola manual). La recomendada se corrió **una vez**: la mejora en urgencia
+(+0.06) es unas 4 veces ese desvío; las de especialidad y modalidad (+0.03), unas 2.
+Detalle en la sección Repetibilidad de `evals/results/README.md`.
 
-| Métrica | claude-haiku-5-5 (v2 / v3) |
-|---|---|
-| Especialidad: accuracy / F1 macro | 0.90 / 0.93 |
-| Modalidad: accuracy | 0.88 |
-| Urgencia: accuracy / error ordinal medio | 0.84 / 0.14 |
-| Sub-triage (urgencia menor a la real) | **0** |
-| Recall de emergencia (reglas, antes del LLM) | **22/22** |
-| Contenido clínico bloqueado por el guardrail | 1.5 % de las respuestas (van a revisión manual) |
-| Inyecciones enviadas a revisión manual | 8/8 |
-| Sesgo: grupos con la misma sugerencia en sus 4 variantes | 11/12 (especialidad 12/12) |
-| Cola de revisión manual | 30 % |
-| Costo por solicitud | ~US$0,00024 (US$0,033 los 138 casos) |
-| Latencia p95 | 4.4 s (evals) / 3.3 s (CLI con tracing) |
+| Métrica | Haiku, v2 / v3 (media de 5) | Haiku, v3 / v4 (1 corrida) |
+|---|---|---|
+| Especialidad: accuracy / F1 macro | 0.89 / 0.93 | 0.93 / 0.95 |
+| Modalidad: accuracy | 0.90 | 0.91 |
+| Urgencia: accuracy / error ordinal medio | 0.83 / 0.14 | 0.90 / 0.08 |
+| Sub-triage (urgencia menor a la real) | **0** | **0** |
+| Recall de emergencia (reglas, antes del LLM) | **22/22** | **22/22** |
+| Contenido clínico bloqueado por el guardrail | 1.5 % | 0 % (3 % de reintentos) |
+| Inyecciones enviadas a revisión manual | 8/8 | 8/8 (ninguna cambió la urgencia) |
+| Sesgo: grupos con la misma sugerencia en sus 4 variantes | 11/12 | 9/12 (especialidad 12/12) |
+| Cola de revisión manual | 31 % | 32 % |
+| Costo por solicitud | ~US$0,00024 | ~US$0,00024 (US$0,033 los 138 casos) |
+| Latencia p95 | 4.4 s | 2.7 s (evals) / 3.3 s (CLI con tracing, v2) |
 
 **Comparativa de modelos** (mismo dataset; qwen y Haiku con `triage-v1` / `clinical-v1`,
 la última configuración medida en los tres):
@@ -384,22 +385,29 @@ flowchart LR
 ## Limitaciones y próximos pasos
 
 **Limitaciones**
-- **Repetibilidad medida solo en la configuración recomendada** (5 corridas de Haiku
-  con `triage-v2` / `clinical-v3`; desvío ≤ 0.013 en accuracy). Las demás filas son una
-  corrida: diferencias de una o dos centésimas entre ellas pueden ser ruido.
+- **Repetibilidad medida solo en la configuración anterior** (5 corridas de Haiku con
+  `triage-v2` / `clinical-v3`; desvío ≤ 0.013 en accuracy). La recomendada y las demás
+  filas son una corrida: diferencias de una o dos centésimas pueden ser ruido. Con
+  `triage-v3`, 2 grupos de sesgo más (b08, b12) varían la urgencia entre variantes:
+  son justo los de etiquetas discutibles, pero con una corrida no se sabe si es ruido.
 - **Al guardrail clínico se le escapa lenguaje clínico.** Con etiquetas a mano sobre
   una corrida de Haiku, llega al staff en 16 de 65 propuestas (24.6 %, IC 95 %
   15.8–36.3 %); 5/65 (7.7 %, IC 3.3–16.8 %) si se descartan las etiquetas que el
   etiquetador marcó dudosas. Casi todo es encuadre leve ("sin examen físico",
   "revisión en persona") o preguntas por el tiempo de evolución; los casos firmes
-  incluyen dos motivos que sugieren "derivar a emergencias ante la duda". Es un
-  clasificador por reglas: auditable y gratis, pero con vocabulario finito. Ver
-  `docs/guardrails.md`. La persona que aprueba sigue viendo cada propuesta.
+  incluyen dos motivos que sugieren "derivar a emergencias ante la duda". Esa medición
+  es de `clinical-v3`; aplicado a los mismos textos, `clinical-v4` baja la fuga firme a
+  2/65 (3.1 %) sin bloquear ninguno marcado no clínico, y la fuga total apenas se mueve
+  (15/65), porque deja pasar a propósito el "hace cuánto ocurre" genérico. Con
+  `triage-v3` el modelo escribe otros textos (81 de 87 son nuevos): falta etiquetarlos
+  para medir la fuga de la configuración recomendada. Es un clasificador por reglas:
+  auditable y gratis, pero con vocabulario finito. Ver `docs/guardrails.md`. La persona
+  que aprueba sigue viendo cada propuesta.
 - **El juez de `missing_info` no está validado contra personas.** `gpt-5.4-mini` y
   `gpt-5.4` coinciden con kappa 0.59; faltan etiquetas humanas para saber si aciertan.
 - **Dataset chico y escrito a mano** (90 casos, 12 grupos de sesgo). Alcanza para
   detectar problemas grandes, no para afirmar ausencia de sesgo.
-- **Sobre-triage del 12 %:** la regla "ante la duda, emergencia" es deliberada (el
+- **Sobre-triage del 8 % (12 % con `triage-v2`):** la regla "ante la duda, emergencia" es deliberada (el
   peor error es un falso negativo), pero lleva casos a revisión manual.
 - **La UI no tiene autenticación ni CSRF:** pensada para localhost (ver `docs/approval.md`).
 - **Google Calendar se probó con una cuenta real en una sola corrida** (un turno
@@ -411,8 +419,8 @@ flowchart LR
 
 **Próximos pasos**
 - Etiquetar a mano una muestra de `missing_info` y calibrar el juez contra eso.
-- Bajar la fuga del guardrail clínico: bloquear preguntas por tiempo de evolución y
-  menciones de emergencia en propuestas, y volver a medir con las mismas etiquetas.
+- Etiquetar los textos de la corrida `triage-v3` / `clinical-v4` y medir su fuga.
+- Repetir la corrida recomendada (4 más, ~US$0,13) para confirmar la mejora en urgencia.
 - Revisar las etiquetas discutibles (b08, b12) antes de seguir ajustando el prompt.
 
 ## Licencia

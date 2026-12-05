@@ -190,7 +190,8 @@ def test_run_evals_mock_is_reproducible_and_stores_no_patient_text(tmp_path, mon
     stored = (tmp_path / next(tmp_path.glob("*.json")).name).read_text(encoding="utf-8")
     assert "masked_text" not in stored and '"text"' not in stored
     table = (tmp_path / "README.md").read_text(encoding="utf-8")
-    assert "| triage-v2 | clinical-v3 | mock/mock-rules-v1 |" in table
+    p, g = run_evals.PROMPT_VERSION, run_evals.GUARDRAIL_VERSION
+    assert f"| {p} | {g} | mock/mock-rules-v1 |" in table
 
 
 def test_repeats_are_saved_apart_and_summarized(tmp_path, monkeypatch):
@@ -199,10 +200,11 @@ def test_repeats_are_saved_apart_and_summarized(tmp_path, monkeypatch):
     assert "Repetibilidad" not in (tmp_path / "README.md").read_text(encoding="utf-8")
     assert run_evals.main(["--provider", "mock", "--repeat", "2"]) == 0
     names = sorted(p.name for p in tmp_path.glob("*.json"))
-    assert names == ["triage-v2__clinical-v3__mock__mock-rules-v1.json",
-                     "triage-v2__clinical-v3__mock__mock-rules-v1__r2.json"]
+    p, g = run_evals.PROMPT_VERSION, run_evals.GUARDRAIL_VERSION
+    assert names == [f"{p}__{g}__mock__mock-rules-v1.json",
+                     f"{p}__{g}__mock__mock-rules-v1__r2.json"]
     doc = (tmp_path / "README.md").read_text(encoding="utf-8")
-    assert doc.count("| triage-v2 | clinical-v3 | mock/mock-rules-v1 |") == 1  # sin fila extra
+    assert doc.count(f"| {p} | {g} | mock/mock-rules-v1 |") == 1  # sin fila extra
     assert "## Repetibilidad" in doc and "2 corridas" in doc
     assert "| Especialidad acc | 0.868 | 0 | 0.868 | 0.868 |" in doc  # el mock no varía
 
@@ -373,6 +375,27 @@ def test_clinical_leak_export_and_report(tmp_path):
     assert "| Propuestas, sin las etiquetas dudosas | 1/2 | 50.0 % |" in rendered
 
 
+def test_clinical_leak_estimates_current_guardrail_on_labeled_texts(tmp_path, monkeypatch):
+    src = tmp_path / "run.json"
+    src.write_text(json.dumps(_leak_result()), encoding="utf-8")
+    labels = tmp_path / "labels.csv"
+    clinical_leak.export(src, labels)
+    # El guardrail actual bloquea "Cuadro…" (clínico) y "Turno de control…" (no clínico,
+    # simulado): el primero deja de fugar, el segundo cuenta como falso positivo.
+    monkeypatch.setattr(clinical_leak, "find_clinical_language",
+                        lambda t: ("x",) if t.startswith(("Cuadro", "Turno")) else ())
+    _label(labels, {"Cuadro compatible con esguince.": ("si", "cuadro"),
+                    "dolor desde cuándo": ("si", "valoracion", "dudoso")})
+    now = clinical_leak.report(labels)["guardrail_actual"]
+    assert now["textos_clinicos_bloqueados"] == 1 and now["textos_no_clinicos_bloqueados"] == 1
+    assert now["ids_con_fuga"] == ["c1"] and now["propuestas_con_fuga_firme"] == 0
+    result = clinical_leak.report(labels)
+    result["fuente"]["guardrail"] = "clinical-v0"  # etiquetado con otra versión: se muestra
+    assert "Fuga restante: 1/2 propuestas" in clinical_leak.render(result)
+    result["fuente"]["guardrail"] = now["version"]  # misma versión: no aporta nada
+    assert "Fuga restante" not in clinical_leak.render(result)
+
+
 def test_clinical_leak_rejects_unlabeled_rows_and_old_runs(tmp_path):
     src = tmp_path / "run.json"
     src.write_text(json.dumps(_leak_result()), encoding="utf-8")
@@ -400,4 +423,4 @@ def test_leak_report_appears_in_results_readme_but_not_as_a_run(tmp_path, monkey
     assert run_evals.main(["--provider", "mock"]) == 0
     doc = (tmp_path / "README.md").read_text(encoding="utf-8")
     assert "## Fuga del guardrail clínico" in doc
-    assert doc.count("| triage-v2 |") == 1
+    assert doc.count(f"| {run_evals.PROMPT_VERSION} |") == 1

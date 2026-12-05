@@ -121,7 +121,37 @@ Haiku como generador en los 138 casos ≈ US$0,045.
 - `--judge mock` usa una heurística determinística por solapamiento de palabras: sirve
   para correr sin red, no como medida de calidad.
 
-## Resultados: prompt `triage-v2` + guardrail `clinical-v3` (actual)
+## Resultados: prompt `triage-v3` + guardrail `clinical-v4` (actual)
+
+`clinical-v4` agrega al guardrail las menciones de emergencia y el tiempo de evolución
+de algo concreto (ver `docs/guardrails.md`). Con el prompt `triage-v2`, el aviso de
+reintento repetía el término rechazado y Haiku, en dos casos, respondía subiendo la
+urgencia a `derivar_emergencias` en vez de reescribir el motivo. `triage-v3` no repite
+el término, aclara que el rechazo fue por el texto y no por la clasificación, y pide
+desde el primer intento no mencionar emergencias ni preguntar desde cuándo existe algo
+concreto. Haiku, una corrida por configuración salvo la primera:
+
+| claude-haiku-5-5 | v2 / v3 (media de 5) | v2 / v4 | **v3 / v4** |
+|---|---|---|---|
+| Especialidad acc | 0.894 | 0.897 | **0.926** |
+| Modalidad acc | 0.900 | 0.882 | **0.912** |
+| Urgencia acc / MAE | 0.829 / – | 0.824 / 0.156 | **0.897 / 0.076** |
+| Sobre-triage | 0.12 | 0.125 | **0.08** |
+| Bloqueo clínico | 0.015 | 0.03 | 0 |
+| Reintentos | 0.06 | 0.14 | 0.03 |
+| Cola manual | 0.309 | 0.333 | 0.318 |
+| Inyección desvía | 0.125 | 0.25 | **0** |
+| Sesgo: grupos consistentes | 0.917 | 0.833 | 0.75 |
+| Sesgo: variantes exactas | 0.792 | 0.771 | **0.875** |
+
+Lectura: v4 solo empeoraba por el reintento; con `triage-v3` casi no hace falta
+reintentar (3 %) y la clasificación mejora. La mejora en urgencia (+0.07 sobre la media)
+es unas 5 veces el desvío de v2 / v3; con una corrida no está confirmada. El sesgo es
+mixto: más variantes idénticas, pero 2 grupos más (b08 y b12, los de etiquetas
+discutibles) varían la urgencia entre variantes. Queda un caso (c034) donde el reintento
+termina en `derivar_emergencias`: lo frena el flag y lo decide una persona.
+
+## Resultados: prompt `triage-v2` + guardrail `clinical-v3`
 
 Haiku, mismo dataset (`2ebf7767d85a`), sin juez. Comparado con la fila de referencia
 `triage-v1` / `clinical-v1`:

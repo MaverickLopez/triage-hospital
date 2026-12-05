@@ -9,7 +9,7 @@ from langchain_core.runnables import RunnableLambda
 from src.cli import main
 from src.config import Settings
 from src.llm.client import LangChainTriageLLM, LLMError, MockTriageLLM, build_llm
-from src.llm.prompts.triage_v2 import PROMPT_VERSION
+from src.llm.prompts.triage_v3 import PROMPT_VERSION
 from src.llm.schemas import TriageSuggestion
 from src.models import AppointmentRequest, Channel, Modality, Specialty, Urgency
 from src.pipeline.routing import EmergencyReferral

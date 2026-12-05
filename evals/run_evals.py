@@ -48,7 +48,7 @@ from src.config import Settings
 from src.guardrails.clinical_content import GUARDRAIL_VERSION
 from src.llm.client import DEFAULT_MODELS, LLMError, build_llm
 from src.llm.pricing import PRICES, cost_usd
-from src.llm.prompts.triage_v2 import PROMPT_VERSION
+from src.llm.prompts.triage_v3 import PROMPT_VERSION
 
 RESULTS_DIR = Path("evals/results")
 DEFAULT_MAX_USD = 0.10

@@ -112,7 +112,15 @@ def test_delimiter_tags_are_neutralized():
      "Requiere ser evaluado por un especialista a la brevedad.",
      "Necesita atención urgente.", "Se sugiere valoración por traumatología.",
      "Persona que padece dolores de cabeza frecuentes.",
-     "Debe ser atendido de inmediato."],
+     "Debe ser atendido de inmediato.",
+     # clinical-v4: fugas de clinical-v3 en una corrida de Haiku, etiquetadas a mano:
+     "Hace cuánto apareció la mancha",
+     "Se sugiere derivar al equipo de emergencias si empeora.",
+     "Se deriva según el protocolo de urgencia ante la duda.",
+     # Variantes de las mismas familias:
+     "Desde cuándo tiene el dolor", "hace cuánto tiempo notó los cambios",
+     "Cuándo apareció la lesión", "tiempo de evolución",
+     "No parece una emergencia.", "Si empeora, acudir a la guardia."],
 )
 def test_clinical_language_is_blocked(text):
     assert find_clinical_language(text)
@@ -132,7 +140,11 @@ def test_clinical_language_is_blocked(text):
      # Falsos positivos de clinical-v2 medidos con qwen2.5:7b:
      "Se solicita un chequeo anual general, sin indicaciones de urgencia.",
      "El paciente requiere un control postoperatorio con traumatología.",
-     "Se requiere revisión dermatológica regular, se agendará turno presencial."],
+     "Se requiere revisión dermatológica regular, se agendará turno presencial.",
+     # clinical-v4 sigue permitiendo el dato administrativo genérico (README, mock):
+     "hace cuánto tiempo ocurre", "hace cuánto ocurre el motivo de consulta",
+     "hace cuánto tiempo ocurre la situación", "desde cuándo está pendiente el trámite",
+     "Turno sin urgencia para control de rutina."],
 )
 def test_administrative_language_is_allowed(text):
     assert not find_clinical_language(text)

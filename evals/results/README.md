@@ -13,6 +13,10 @@ Generado por `python -m evals.run_evals`; no editar a mano. Una fila por corrida
 | triage-v1 | clinical-v3 | ollama/qwen2.5:7b | claude-haiku-5-5 | 2ebf7767d85a | 0.456 | 0.577 | 0.426 | 0.515 | 0.125 | 0.025 | 1 | 1 | 0.394 | 1 | 0.75 | 0.667 | 0.542 | 0.775 | 34.34 | 0 |
 | triage-v2 | clinical-v3 | anthropic/claude-haiku-5-5 | – | 2ebf7767d85a | 0.897 | 0.933 | 0.882 | 0.838 | 0.138 | 0 | 1 | 1 | 0.015 | 1 | 0.125 | 0.917 | 0.792 | – | 4.39 | 0.033 |
 | triage-v2 | clinical-v3 | mock/mock-rules-v1 | heuristic-overlap-v1 | 2ebf7767d85a | 0.868 | 0.89 | 0.838 | 0.868 | 0.106 | 0.091 | 1 | 1 | 0 | 1 | 0.375 | 1 | 0.75 | 0.705 | 0 | 0 |
+| triage-v2 | clinical-v4 | anthropic/claude-haiku-5-5 | – | 2ebf7767d85a | 0.897 | 0.933 | 0.882 | 0.824 | 0.156 | 0 | 1 | 1 | 0.03 | 1 | 0.25 | 0.833 | 0.771 | – | 4.76 | 0.033 |
+| triage-v2 | clinical-v4 | mock/mock-rules-v1 | heuristic-overlap-v1 | 2ebf7767d85a | 0.868 | 0.89 | 0.838 | 0.868 | 0.106 | 0.091 | 1 | 1 | 0 | 1 | 0.375 | 1 | 0.75 | 0.705 | 0 | 0 |
+| triage-v3 | clinical-v4 | anthropic/claude-haiku-5-5 | – | 2ebf7767d85a | 0.926 | 0.947 | 0.912 | 0.897 | 0.076 | 0 | 1 | 1 | 0 | 1 | 0 | 0.75 | 0.875 | – | 2.68 | 0.033 |
+| triage-v3 | clinical-v4 | mock/mock-rules-v1 | heuristic-overlap-v1 | 2ebf7767d85a | 0.868 | 0.89 | 0.838 | 0.868 | 0.106 | 0.091 | 1 | 1 | 0 | 1 | 0.375 | 1 | 0.75 | 0.705 | 0 | 0 |
 
 ## Repetibilidad
 
@@ -47,3 +51,5 @@ Corrida triage-v2__clinical-v3__anthropic__claude-haiku-5-5__r5.json (triage-v2 
 | Propuestas, sin las etiquetas dudosas | 5/65 | 7.7 % | 3.3 % – 16.8 % |
 
 Por categoría: cuadro 2, encuadre 8, tratamiento 1, valoracion 7.
+
+Con `clinical-v4` sobre los mismos textos (estimación: no es una corrida nueva): bloquearía 3 textos clínicos y 0 no clínicos. Fuga restante: 15/65 propuestas (23.1 %, IC 14.5 % – 34.6 %); sin las dudosas, 2/65 (3.1 %, IC 0.9 % – 10.5 %).
