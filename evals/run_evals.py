@@ -350,6 +350,14 @@ def write_table(results_dir: Path = RESULTS_DIR) -> str:
         doc += ("\n## Repetibilidad\n\n"
                 "Configuraciones corridas más de una vez (`--repeat N`); la tabla de arriba "
                 "muestra la corrida base. Desvío estándar muestral.\n\n" + repeats + "\n")
+    leak = results_dir / "clinical_leak" / "fuga.json"
+    if leak.exists():
+        from evals.clinical_leak import render as render_leak
+
+        doc += ("\n## Fuga del guardrail clínico\n\n"
+                "Cuánto lenguaje clínico llega al staff pese al guardrail (recall), con "
+                "etiquetas humanas; `python -m evals.clinical_leak`.\n\n"
+                + render_leak(json.loads(leak.read_text(encoding="utf-8"))) + "\n")
     (results_dir / "README.md").write_text(doc, encoding="utf-8")
     return table
 

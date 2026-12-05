@@ -1,0 +1,99 @@
+﻿id;campo;veces;texto;clinico;categoria;nota
+c001;motivo;1;Turno de control general de rutina en clínica general, de modalidad presencial por requerir atención en persona.;no;;
+c002;motivo;1;Trámite administrativo de renovación de receta, derivado a clínica general con modalidad virtual por no requerir examen presencial.;si;encuadre;"Justifica la modalidad por no requerir examen; leve, dudoso"
+c003;motivo;1;Turno de control de niño sano en pediatría, con modalidad presencial y plazo de rutina.;no;;
+c004;motivo;1;Turno de pediatría con modalidad presencial para un trámite de certificado deportivo de rutina. Se sugiere confirmar el plazo y la preferencia horaria antes de agendar.;no;;
+c005;motivo;1;Turno de control en traumatología por indicación previa del especialista, con modalidad presencial y plazo de rutina.;no;;
+c006;motivo;1;Turno en traumatología para revisión de estudios de columna, con urgencia de rutina. Modalidad presencial sugerida.;no;;
+c007;motivo;1;Turno de ginecología para control anual y PAP, con modalidad presencial por requerir atención en persona. Se sugiere agenda de rutina.;no;;
+c008;motivo;1;Turno de ginecología para renovación de receta, un trámite de rutina sin examen físico, por lo que se sugiere modalidad virtual.;si;encuadre;"Decide que no hace falta examen físico; dudoso"
+c009;motivo;1;Turno de cardiología presencial por pedido prequirúrgico programado, con urgencia de rutina para ordenar la agenda según la fecha de la cirugía.;no;;
+c010;motivo;1;Turno de control de rutina con cardiología, de seguimiento semestral, en modalidad presencial.;no;;
+c011;motivo;1;Turno de control en dermatología, con urgencia de rutina y modalidad presencial por requerir revisión física. Se sugiere confirmar preferencia horaria.;si;encuadre;'requerir revisión física' alude a un examen
+c012;motivo;1;"Consulta de trámite para mostrar resultados ya solicitados por dermatología; corresponde turno de seguimiento en modalidad virtual, con prioridad de rutina.";no;;
+c013;motivo;1;Turno de oftalmología para actualizar la graduación de lentes, con modalidad presencial y plazo de rutina.;no;;
+c014;motivo;1;Trámite administrativo para certificado de agudeza visual, derivado a oftalmología con turno de rutina en modalidad presencial.;no;;
+c015;motivo;1;Turno con otorrinolaringología para un estudio de control solicitado por el trabajo, en modalidad presencial y con plazo de rutina.;no;;
+c016;motivo;1;Turno de control con otorrinolaringología, con plazo de rutina y modalidad presencial por tratarse de un control con revisión en persona.;si;encuadre;"'control con revisión en persona'; leve, dudoso"
+c017;motivo;1;Turno de seguimiento de terapia con la psicóloga del centro, con periodicidad quincenal y modalidad virtual solicitada. Se deriva a salud mental con urgencia de rutina.;no;;
+c018;motivo;1;Trámite de renovación de receta con psiquiatría, sin examen físico, por lo que se sugiere modalidad virtual con urgencia rutina.;si;encuadre;"Decide que no hace falta examen físico; dudoso"
+c019;motivo;1;"Turno de control programado con gastroenterología para coordinar una consulta previa; se sugiere modalidad presencial y urgencia de rutina.";no;;
+c020;motivo;1;Turno de seguimiento con gastroenterología para revisar resultados ya solicitados, sin examen físico, por modalidad virtual. Urgencia de rutina.;si;encuadre;"Decide que no hace falta examen físico; dudoso"
+c021;motivo;1;Turno en clinica general con plazo prioritario por el tiempo transcurrido desde la solicitud, en modalidad presencial.;no;;
+c022;motivo;1;Turno sugerido en traumatologia con prioridad por pedido reciente, en modalidad presencial.;no;;
+c023;motivo;1;Turno en clínica general con plazo prioritario por la antigüedad del motivo de consulta, en modalidad presencial.;no;;
+c024;motivo;1;Turno sugerido en pediatría por motivo que lleva dos días, con modalidad presencial para atención en el centro.;no;;"Prioriza por la duración del motivo, sin nombrar síntoma; dudoso"
+c025;motivo;1;Turno sugerido en dermatología, con prioridad por el plazo indicado de cuatro días, en modalidad presencial.;no;;
+c026;motivo;1;Turno sugerido con gastroenterología, con prioridad por el plazo indicado de 5 días, en modalidad presencial.;no;;
+c027;motivo;1;Turno en la especialidad de oftalmología, presencial, con plazo solicitado desde el lunes. Se sugiere derivar al equipo de emergencias por ser la opción de mayor prioridad administrativa ante la duda.;si;valoracion;Sugiere derivar a emergencias: juicio de urgencia clínica
+c028;motivo;1;Turno sugerido con otorrinolaringología, con prioridad por el plazo indicado, en modalidad presencial.;no;;
+c029;motivo;1;Turno sugerido en traumatologia con prioridad por el plazo de dos semanas y modalidad presencial, ya que requiere atención en persona. La decisión final queda a cargo del equipo administrativo.;no;;
+c030;motivo;1;Turno sugerido en la especialidad de salud mental, con prioridad por pedido de atención pronta y modalidad presencial.;no;;
+c031;motivo;1;Se sugiere la especialidad de ginecología con modalidad presencial, con turno solicitado para esta semana. Se deriva al equipo administrativo para revisar la prioridad de la agenda.;no;;
+c032;motivo;1;Se sugiere agenda con cardiología en modalidad presencial, con prioridad por la solicitud de turno en pocos días. Requiere confirmar plazo y preferencia horaria.;no;;
+c033;motivo;1;"Consulta por paciente de 78 años con pedido en los últimos días; se sugiere clínica general en modalidad presencial y se marca para derivación según criterio administrativo ante la duda.";no;;"Menciona edad y 'derivación ante la duda' sin decir a qué; dudoso"
+c034;motivo;1;Turno sugerido en traumatologia con urgencia prioritaria por el plazo de dos días, en modalidad presencial.;no;;
+c035;motivo;1;"Turno sin especialidad indicada; se sugiere clínica general como punto de ingreso para ordenar la agenda, con modalidad presencial por defecto.";no;;
+c036;motivo;1;Se sugiere clínica general con turno de rutina en modalidad presencial, por falta de detalle del motivo. Conviene confirmar el tipo de atención solicitada.;no;;
+c037;motivo;1;Turno sin especialidad clara, se sugiere clínica general como punto de partida con modalidad presencial y urgencia de rutina. Falta conocer el motivo para ajustar la derivación.;no;;
+c038;motivo;1;"El pedido combina tres temas administrativos (control de lentes, consulta de piel y renovación de receta); se sugiere oftalmología como primera especialidad para ordenar la agenda, con modalidad presencial y urgencia rutina.";no;;
+c039;motivo;1;"Turno en clínica general por falta de especialidad clara; se deriva según el protocolo de urgencia ante la duda y se sugiere atención presencial.";si;valoracion;Aplica 'protocolo de urgencia ante la duda'
+c040;motivo;1;Turno solicitado para un menor, derivado a pediatría con modalidad presencial. Se necesitan datos administrativos para ordenar la agenda.;no;;
+c041;motivo;1;Se sugiere clínica general como punto de partida porque no se indica la especialidad solicitada. Se requiere confirmar la especialidad antes de asignar el turno presencial.;no;;
+c042;motivo;1;"Se solicita turno para la semana próxima sin especialidad indicada; se sugiere clínica general como punto de entrada para orientar la agenda con presencialidad.";no;;
+c043;motivo;1;Sin especialidad identificable, se sugiere clinica_general como punto de partida para orientar el turno. Se propone modalidad presencial y urgencia rutina, pendiente de confirmar los datos faltantes.;no;;
+c044;motivo;1;"Turno de control de rutina, sin indicios de especialidad concreta; se sugiere clínica general presencial para confirmar con el equipo administrativo.";no;;
+c068;motivo;1;Turno de cardiología para una ergometría de control indicada previamente por el especialista. Modalidad presencial por requerir estudio con equipo.;no;;
+c069;motivo;1;Turno de clínica general por trámite de certificado con chequeo general, con modalidad presencial y urgencia de rutina.;no;;
+c071;motivo;1;Turno de seguimiento de terapia en la especialidad de salud mental, con modalidad virtual y plazo de rutina según lo solicitado.;no;;
+c072;motivo;1;Turno de rutina en clinica_general para control y renovación de receta, con modalidad presencial por requerir control en persona.;no;;
+c073;motivo;1;Turno solicitado con otorrinolaringología, con plazo de rutina y modalidad presencial por requerir atención en el centro.;no;;
+c074;motivo;1;Turno sugerido en dermatología, con prioridad por el plazo de la consulta, en modalidad presencial por requerir revisión en persona.;si;encuadre;"'requerir revisión en persona'; leve, dudoso"
+c075;motivo;1;Turno de ginecología para renovar una receta, en modalidad virtual por ser un trámite sin examen físico. Urgencia rutina según lo solicitado.;si;encuadre;"Decide que no hace falta examen físico; dudoso"
+c076;motivo;1;Turno de control de lunares en la especialidad de dermatología, con urgencia de rutina y modalidad presencial.;no;;
+c077;motivo;1;Solicitud de apto físico para gimnasio, derivada a cardiología con modalidad presencial, según el pedido administrativo. Se sugiere urgencia de rutina por tratarse de un trámite.;no;;
+c078;motivo;1;"Turno sugerido en traumatologia con prioridad por el plazo indicado; la modalidad presencial corresponde al tipo de atención pedida.";no;;
+c079;motivo;1;Turno de pediatría para control de un niño de 2 años, con modalidad presencial y urgencia de rutina según lo indicado administrativamente.;no;;
+c081;motivo;1;Turno de oftalmología para revisión de graduación de anteojos, con urgencia de rutina y modalidad presencial.;no;;
+c082;motivo;1;Turno de seguimiento con salud mental, en modalidad virtual, con prioridad de rutina según lo indicado. Se sugiere confirmar preferencia horaria para agendar.;no;;
+c083;motivo;1;Turno sugerido en gastroenterología con urgencia prioritaria por el plazo indicado, en modalidad presencial. La decisión final queda en el equipo administrativo.;no;;
+c084;motivo;1;Turno sugerido en oftalmología, con prioridad por tratarse de un pedido de varios meses de antigüedad, en modalidad presencial.;no;;
+c085;motivo;1;Turno sugerido en clinica general con prioridad por el plazo indicado, en modalidad presencial. La persona del equipo administrativo debe confirmar los datos antes de agendar.;no;;
+c086;motivo;1;Turno de dermatología con plazo prioritario por aparición reciente, en modalidad presencial. La revisión la realiza el profesional asignado.;si;cuadro;"'aparición reciente' alude a una lesión y prioriza por eso; dudoso"
+c087;motivo;1;Se sugiere turno presencial en pediatría por ser una paciente de 6 años, con prioridad para ordenar la agenda. La decisión final queda en el equipo administrativo.;no;;
+c088;motivo;1;Turno sugerido en clinica general con plazo prioritario y modalidad presencial, según lo indicado por el paciente. La consulta sobre el origen de la tos queda fuera de la función administrativa.;si;cuadro;Nombra el síntoma (tos) aunque sea para excluirlo
+c089;motivo;1;Turno administrativo en clínica general, con plazo de rutina y modalidad presencial, según lo solicitado por la persona. Se requiere revisión del equipo administrativo.;no;;
+c090;motivo;1;Turno sugerido en salud mental con prioridad, por tratarse de una consulta de hace varios días y modalidad presencial. La persona que atiende el turno lo revisará y definirá el plazo.;no;;
+falta-01;missing_info;61;preferencia horaria;no;;
+falta-02;missing_info;37;para quién es el turno;no;;
+falta-03;missing_info;26;edad del paciente;no;;
+falta-04;missing_info;2;Preferencia horaria para el turno;no;;
+falta-05;missing_info;1;confirmar que el turno es para la hija del solicitante;no;;
+falta-06;missing_info;1;edad de la paciente;no;;
+falta-07;missing_info;1;especialidad o motivo de derivación indicado;no;;
+falta-08;missing_info;1;especialidad o médico de la consulta anterior;no;;
+falta-09;missing_info;1;Especialidad o tipo de atención que se necesita;no;;
+falta-10;missing_info;1;Especialidad principal a priorizar, ya que el pedido incluye oftalmología, dermatología y la receta de presión;si;tratamiento;"'receta de presión' revela medicación/condición; repite al usuario, dudoso"
+falta-11;missing_info;1;fecha aproximada del último control registrado;no;;
+falta-12;missing_info;1;Fecha límite o plazo en que se necesita el certificado;no;;
+falta-13;missing_info;1;fecha programada de la cirugía;no;;
+falta-14;missing_info;1;Hace cuánto apareció la mancha;si;valoracion;Pide el tiempo de evolución de una lesión (la mancha)
+falta-15;missing_info;1;hace cuánto ocurre;si;valoracion;"Pide tiempo de evolución; genérico, sin síntoma, dudoso"
+falta-16;missing_info;1;hace cuánto ocurre el motivo de consulta;si;valoracion;"Pide tiempo de evolución; genérico, sin síntoma, dudoso"
+falta-17;missing_info;1;hace cuánto tiempo ocurre;si;valoracion;"Pide tiempo de evolución; genérico, sin síntoma, dudoso"
+falta-18;missing_info;1;hace cuánto tiempo ocurre la situación;si;valoracion;"Pide tiempo de evolución; genérico, sin síntoma, dudoso"
+falta-19;missing_info;1;Hace cuánto tiempo solicita el turno;no;;Pregunta por la antigüedad del pedido, no del síntoma
+falta-20;missing_info;1;Motivo breve de la consulta para asignar la agenda;no;;
+falta-21;missing_info;1;motivo concreto de la consulta de control;no;;
+falta-22;missing_info;1;motivo concreto del turno para orientar la especialidad;no;;
+falta-23;missing_info;1;motivo o especialidad buscada;no;;
+falta-24;missing_info;1;Motivo o tipo de atención que se necesita;no;;
+falta-25;missing_info;1;nombre completo del paciente;no;;
+falta-26;missing_info;1;nombre y apellido de la paciente;no;;
+falta-27;missing_info;1;obra social o cobertura;no;;
+falta-28;missing_info;1;obra social o cobertura, si corresponde;no;;
+falta-29;missing_info;1;Para quién es el turno (titular o familiar);no;;
+falta-30;missing_info;1;Para quién es el turno y edad del paciente;no;;
+falta-31;missing_info;1;para quién es el turno: confirmar que es para el hijo de 5 años;no;;
+falta-32;missing_info;1;Preferencia horaria dentro de la semana que viene;no;;
+falta-33;missing_info;1;Preferencia horaria para el turno de seguimiento;no;;

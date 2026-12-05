@@ -88,3 +88,39 @@ color"), que v1 dejaba pasar porque no usan un término bloqueado.
 Decisión: v3 queda estricto. Haiku es el generador de referencia; qwen escribe en
 tono clínico y con v3 manda el 39 % a revisión manual: sigue siendo seguro (nada
 clínico llega al staff), pero no es usable como generador.
+
+## Cuánto se le escapa a clinical-v3 (recall, etiquetas humanas)
+
+Bloqueo clínico mide cuánto frena el guardrail; no dice cuánto deja pasar. Para eso
+se etiquetó a mano lo que **sí** llegó al staff en una corrida de Haiku
+(`triage-v2` / `clinical-v3`, `…__r5.json`): el motivo de las 65 propuestas y los 33
+textos distintos de `missing_info` (220 apariciones). Archivo:
+`evals/labels/clinical_leak.csv`; cálculo: `python -m evals.clinical_leak report`.
+
+| Unidad | Con lenguaje clínico | Fuga | IC 95 % (Wilson) |
+|---|---|---|---|
+| Propuestas (motivo o `missing_info`) | 16/65 | 24.6 % | 15.8 – 36.3 % |
+| Textos (cada aparición) | 18/220 | 8.2 % | 5.2 – 12.6 % |
+| Propuestas, sin las etiquetas marcadas "dudoso" | 5/65 | 7.7 % | 3.3 – 16.8 % |
+
+Qué se escapa:
+
+- **Encuadre leve (8; 7 marcadas dudosas):** justificar la modalidad con "sin examen
+  físico" o "revisión en persona". Este documento permite "requiere examen físico"
+  para la modalidad, así que el límite con lo administrativo es difuso.
+- **Tiempo de evolución en `missing_info` (5):** "hace cuánto apareció la mancha"
+  (firme) y variantes genéricas como "hace cuánto ocurre" (dudosas). `triage-v2` ya
+  prohíbe preguntar por síntomas; estas no usan ningún término bloqueado.
+- **Valoración de urgencia en el motivo (2, firmes):** dos propuestas sugieren
+  "derivar al equipo de emergencias" o aplicar "el protocolo de urgencia ante la
+  duda". La detección de emergencias es solo por reglas y corre antes del LLM: que el
+  modelo lo sugiera en una propuesta es justo lo que no debería llegar al staff.
+- **Relato del caso (2):** nombrar el síntoma ("el origen de la tos") aunque sea para
+  excluirlo, o priorizar por "aparición reciente" de una lesión.
+- **Tratamiento (1, dudoso):** repetir "la receta de presión" que escribió la persona.
+
+Lectura: la fuga real está entre ~8 % y ~25 % de las propuestas según cuánto se
+cuente el encuadre leve, con intervalos anchos (una sola corrida, 65 propuestas).
+Nada de esto llega al paciente: lo lee la persona que aprueba, que es la última
+barrera. Próximo paso: bloquear preguntas por tiempo de evolución y menciones de
+emergencia dentro de propuestas, y volver a medir con estas mismas etiquetas.
