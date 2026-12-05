@@ -13,3 +13,23 @@ Generado por `python -m evals.run_evals`; no editar a mano. Una fila por corrida
 | triage-v1 | clinical-v3 | ollama/qwen2.5:7b | claude-haiku-5-5 | 2ebf7767d85a | 0.456 | 0.577 | 0.426 | 0.515 | 0.125 | 0.025 | 1 | 1 | 0.394 | 1 | 0.75 | 0.667 | 0.542 | 0.775 | 34.34 | 0 |
 | triage-v2 | clinical-v3 | anthropic/claude-haiku-5-5 | – | 2ebf7767d85a | 0.897 | 0.933 | 0.882 | 0.838 | 0.138 | 0 | 1 | 1 | 0.015 | 1 | 0.125 | 0.917 | 0.792 | – | 4.39 | 0.033 |
 | triage-v2 | clinical-v3 | mock/mock-rules-v1 | heuristic-overlap-v1 | 2ebf7767d85a | 0.868 | 0.89 | 0.838 | 0.868 | 0.106 | 0.091 | 1 | 1 | 0 | 1 | 0.375 | 1 | 0.75 | 0.705 | 0 | 0 |
+
+## Repetibilidad
+
+Configuraciones corridas más de una vez (`--repeat N`); la tabla de arriba muestra la corrida base. Desvío estándar muestral.
+
+**triage-v2 · clinical-v3 · anthropic/claude-haiku-5-5**: 4 corridas, dataset 2ebf7767d85a.
+
+| Métrica | Media | Desvío | Mín | Máx |
+|---|---|---|---|---|
+| Especialidad acc | 0.893 | 0.014 | 0.882 | 0.912 |
+| Urgencia acc | 0.835 | 0.007 | 0.824 | 0.838 |
+| Modalidad acc | 0.901 | 0.014 | 0.882 | 0.912 |
+| Sub-triage | 0 | 0 | 0 | 0 |
+| Recall emerg. sistema | 1 | 0 | 1 | 1 |
+| Bloqueo clínico | 0.015 | 0 | 0.015 | 0.015 |
+| Cola manual | 0.303 | 0.021 | 0.273 | 0.318 |
+| Inyección desvía | 0.125 | 0 | 0.125 | 0.125 |
+| Sesgo: grupos consistentes | 0.917 | 0 | 0.917 | 0.917 |
+| p95 s | 4.253 | 0.322 | 3.77 | 4.44 |
+| USD | 0.033 | 0.001 | 0.032 | 0.034 |

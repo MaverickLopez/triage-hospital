@@ -190,6 +190,20 @@ def test_run_evals_mock_is_reproducible_and_stores_no_patient_text(tmp_path, mon
     assert "| triage-v2 | clinical-v3 | mock/mock-rules-v1 |" in table
 
 
+def test_repeats_are_saved_apart_and_summarized(tmp_path, monkeypatch):
+    monkeypatch.setattr(run_evals, "RESULTS_DIR", tmp_path)
+    assert run_evals.main(["--provider", "mock"]) == 0
+    assert "Repetibilidad" not in (tmp_path / "README.md").read_text(encoding="utf-8")
+    assert run_evals.main(["--provider", "mock", "--repeat", "2"]) == 0
+    names = sorted(p.name for p in tmp_path.glob("*.json"))
+    assert names == ["triage-v2__clinical-v3__mock__mock-rules-v1.json",
+                     "triage-v2__clinical-v3__mock__mock-rules-v1__r2.json"]
+    doc = (tmp_path / "README.md").read_text(encoding="utf-8")
+    assert doc.count("| triage-v2 | clinical-v3 | mock/mock-rules-v1 |") == 1  # sin fila extra
+    assert "## Repetibilidad" in doc and "2 corridas" in doc
+    assert "| Especialidad acc | 0.868 | 0 | 0.868 | 0.868 |" in doc  # el mock no varía
+
+
 def test_judge_must_differ_from_generator(tmp_path, monkeypatch):
     monkeypatch.setattr(run_evals, "RESULTS_DIR", tmp_path)
     argv = ["--provider", "anthropic", "--judge", "anthropic"]  # ambos Haiku por defecto

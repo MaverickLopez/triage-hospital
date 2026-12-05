@@ -320,6 +320,11 @@ Configuración recomendada: prompt `triage-v2`, guardrail `clinical-v3`,
 `claude-haiku-5-5`. Tabla completa en `evals/results/README.md`; método y hallazgos en
 `docs/evals.md`, `docs/guardrails.md` y `docs/observability.md`.
 
+La configuración recomendada se corrió 4 veces: la tabla muestra la corrida base y la
+dispersión entre corridas es chica (desvío 0.014 en especialidad y modalidad, 0.007 en
+urgencia, 0.02 en la cola manual; recall de emergencia, sub-triage y bloqueo clínico
+idénticos en las 4). Detalle en la sección Repetibilidad de `evals/results/README.md`.
+
 | Métrica | claude-haiku-5-5 (v2 / v3) |
 |---|---|
 | Especialidad: accuracy / F1 macro | 0.90 / 0.93 |
@@ -379,8 +384,9 @@ flowchart LR
 ## Limitaciones y próximos pasos
 
 **Limitaciones**
-- **Una sola corrida por configuración.** Los modelos de nube no aceptan temperatura
-  0; diferencias de pocas décimas entre filas pueden ser ruido.
+- **Repetibilidad medida solo en la configuración recomendada** (4 corridas de Haiku
+  con `triage-v2` / `clinical-v3`; desvío ≤ 0.014 en accuracy). Las demás filas son una
+  corrida: diferencias de una o dos centésimas entre ellas pueden ser ruido.
 - **El recall del guardrail clínico no está medido.** Se mide cuánto bloquea, no
   cuánto se le escapa: las fugas se encontraron revisando textos a mano (Hito 7). Es
   un clasificador por reglas: auditable y gratis, pero con vocabulario finito.
@@ -402,7 +408,6 @@ flowchart LR
 - Etiquetar a mano una muestra de `missing_info` y calibrar el juez contra eso.
 - Medir el recall del guardrail clínico con una batería de respuestas clínicas
   escritas a propósito.
-- Repetir las corridas de Haiku (3–5) y reportar media y dispersión.
 - Revisar las etiquetas discutibles (b08, b12) antes de seguir ajustando el prompt.
 
 ## Licencia

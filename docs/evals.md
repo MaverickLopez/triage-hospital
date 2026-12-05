@@ -142,8 +142,12 @@ Haiku, mismo dataset (`2ebf7767d85a`), sin juez. Comparado con la fila de refere
 
 El cambio de prompt no tocó la regla 5 (ante la duda, emergencia) y aun así el
 sobre-triage bajó a menos de la mitad: sin las aclaraciones clínicas, Haiku valora
-menos la gravedad. Es una corrida (Haiku no acepta temperatura 0): hay que
-repetirla antes de atribuir cada décima al prompt. La calidad de `missing_info` con
+menos la gravedad. Haiku no acepta temperatura 0, así que la configuración v2 / v3
+se repitió 4 veces (`--repeat 2..4`): urgencia 0.835 ± 0.007, especialidad
+0.893 ± 0.014, modalidad 0.901 ± 0.014, cola manual 0.30 ± 0.02, y recall de
+emergencia, sub-triage y bloqueo clínico iguales en las 4. Las mejoras de v1 a v2
+(+0.19 en urgencia, −0.18 en la cola manual) son entre 8 y 27 veces ese desvío: no son
+ruido. La corrida de v1 sigue siendo una sola. La calidad de `missing_info` con
 juez queda pendiente: el juez elegido estima ~US$0,14 por corrida a precio de lista
 (supera el tope por defecto, aunque con la cuota gratuita de OpenAI no se cobre).
 
