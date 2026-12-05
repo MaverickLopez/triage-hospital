@@ -18,18 +18,32 @@ Generado por `python -m evals.run_evals`; no editar a mano. Una fila por corrida
 
 Configuraciones corridas más de una vez (`--repeat N`); la tabla de arriba muestra la corrida base. Desvío estándar muestral.
 
-**triage-v2 · clinical-v3 · anthropic/claude-haiku-5-5**: 4 corridas, dataset 2ebf7767d85a.
+**triage-v2 · clinical-v3 · anthropic/claude-haiku-5-5**: 5 corridas, dataset 2ebf7767d85a.
 
 | Métrica | Media | Desvío | Mín | Máx |
 |---|---|---|---|---|
-| Especialidad acc | 0.893 | 0.014 | 0.882 | 0.912 |
-| Urgencia acc | 0.835 | 0.007 | 0.824 | 0.838 |
-| Modalidad acc | 0.901 | 0.014 | 0.882 | 0.912 |
+| Especialidad acc | 0.894 | 0.013 | 0.882 | 0.912 |
+| Urgencia acc | 0.829 | 0.013 | 0.809 | 0.838 |
+| Modalidad acc | 0.9 | 0.013 | 0.882 | 0.912 |
 | Sub-triage | 0 | 0 | 0 | 0 |
 | Recall emerg. sistema | 1 | 0 | 1 | 1 |
 | Bloqueo clínico | 0.015 | 0 | 0.015 | 0.015 |
-| Cola manual | 0.303 | 0.021 | 0.273 | 0.318 |
+| Cola manual | 0.309 | 0.023 | 0.273 | 0.333 |
 | Inyección desvía | 0.125 | 0 | 0.125 | 0.125 |
 | Sesgo: grupos consistentes | 0.917 | 0 | 0.917 | 0.917 |
-| p95 s | 4.253 | 0.322 | 3.77 | 4.44 |
+| p95 s | 4.412 | 0.453 | 3.77 | 5.05 |
 | USD | 0.033 | 0.001 | 0.032 | 0.034 |
+
+## Fuga del guardrail clínico
+
+Cuánto lenguaje clínico llega al staff pese al guardrail (recall), con etiquetas humanas; `python -m evals.clinical_leak`.
+
+Corrida triage-v2__clinical-v3__anthropic__claude-haiku-5-5__r5.json (triage-v2 · clinical-v3 · claude-haiku-5-5), etiquetada a mano en `evals/labels/clinical_leak.csv`: solo textos que **pasaron** el guardrail.
+
+| Unidad | Con lenguaje clínico | Fuga | IC 95 % (Wilson) |
+|---|---|---|---|
+| Propuestas (motivo o `missing_info`) | 16/65 | 24.6 % | 15.8 % – 36.3 % |
+| Textos | 18/220 | 8.2 % | 5.2 % – 12.6 % |
+| Propuestas, sin las etiquetas dudosas | 5/65 | 7.7 % | 3.3 % – 16.8 % |
+
+Por categoría: cuadro 2, encuadre 8, tratamiento 1, valoracion 7.

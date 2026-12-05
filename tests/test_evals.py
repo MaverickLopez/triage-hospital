@@ -1,3 +1,5 @@
+import codecs
+import csv
 import json
 from collections import Counter, defaultdict
 from typing import Any
@@ -8,6 +10,7 @@ from langchain_core.runnables import RunnableLambda
 from pydantic import SecretStr
 
 import evals.calibrate_judge as calibrate_judge
+import evals.clinical_leak as clinical_leak
 import evals.run_evals as run_evals
 from evals.dataset import load_cases, load_variants
 from evals.judges.missing_info import (
@@ -299,3 +302,102 @@ def test_check_gate_passes_on_same_results_and_fails_on_drift(tmp_path, monkeypa
     stored.write_text(json.dumps(data), encoding="utf-8")
     assert run_evals.main(["--provider", "mock", "--check"]) == 1
     assert "emergencia.recall_sistema: 0.5 -> 1" in capsys.readouterr().err  # 1 o 1.0
+
+
+# --- clinical_leak ------------------------------------------------------------
+
+def test_wilson_interval():
+    lo, hi = clinical_leak.wilson(0, 50)
+    assert lo == 0.0 and 0.06 < hi < 0.08  # con 0 fugas el techo no es 0
+    lo, hi = clinical_leak.wilson(5, 50)
+    assert lo < 0.1 < hi
+    assert clinical_leak.wilson(0, 0) == (0.0, 1.0)
+
+
+def _leak_result() -> dict[str, Any]:
+    return {"prompt_version": "triage-v2", "guardrail": "clinical-v3", "model": "m",
+            "dataset_sha": "x", "cases": [
+                {"id": "c1", "outcome": "propuesta", "rationale": "Turno de control anual.",
+                 "missing_info": ["preferencia horaria", "dolor desde cuándo"]},
+                {"id": "c2", "outcome": "propuesta",
+                 "rationale": "Cuadro compatible con esguince.",
+                 "missing_info": ["Preferencia  horaria"]},
+                {"id": "c3", "outcome": "revision_manual", "missing_info": []},
+            ]}
+
+
+def _label(path, answers: dict[str, tuple[str, str]]) -> None:
+    """Completa el CSV como lo haría una persona en Excel: texto -> (clinico, categoria)."""
+
+    with path.open(encoding="utf-8-sig", newline="") as f:
+        rows = list(csv.DictReader(f, delimiter=";"))
+    for r in rows:
+        r["clinico"], r["categoria"], r["nota"] = (*answers.get(r["texto"], ("no", "")), "")[:3]
+    with path.open("w", encoding="utf-8-sig", newline="") as f:
+        w = csv.DictWriter(f, fieldnames=clinical_leak.COLUMNS, delimiter=";")
+        w.writeheader()
+        w.writerows(rows)
+
+
+def test_clinical_leak_export_and_report(tmp_path):
+    src = tmp_path / "run.json"
+    src.write_text(json.dumps(_leak_result()), encoding="utf-8")
+    labels = tmp_path / "labels.csv"
+    # 2 motivos + 2 missing_info distintos ("preferencia horaria" se etiqueta una vez)
+    assert clinical_leak.export(src, labels) == 4
+    with pytest.raises(FileExistsError):
+        clinical_leak.export(src, labels)
+    raw = labels.read_bytes()
+    assert raw.startswith(codecs.BOM_UTF8)  # Excel lo abre con los acentos bien
+    text = raw.decode("utf-8-sig").splitlines()
+    assert text[0] == "id;campo;veces;texto;clinico;categoria;nota"
+    assert "falta-01;missing_info;2;preferencia horaria;;;" in text
+    assert not any(r.startswith("c3;") for r in text)  # lo que fue a revisión no llegó al staff
+    _label(labels, {"Cuadro compatible con esguince.": ("si", "cuadro"),
+                    "dolor desde cuándo": ("sí", "valoracion")})
+    result = clinical_leak.report(labels)
+    assert (result["propuestas_con_fuga"], result["propuestas"]) == (2, 2)
+    assert (result["textos_clinicos"], result["textos"]) == (2, 5)  # cada aparición cuenta
+    assert result["por_categoria"] == {"cuadro": 1, "valoracion": 1}
+    assert result["ids_con_fuga"] == ["c1", "c2"]
+    assert result["fuente"]["guardrail"] == "clinical-v3" and "faltas" not in result["fuente"]
+    rendered = clinical_leak.render(result)
+    assert "| Propuestas (motivo o `missing_info`) | 2/2 | 100.0 % |" in rendered
+    assert result["propuestas_con_fuga_firme"] == 2  # ninguna etiqueta marcada dudosa
+    # "dudoso" en la nota: cuenta para la fuga, no para la firme (cota inferior)
+    _label(labels, {"Cuadro compatible con esguince.": ("si", "cuadro"),
+                    "dolor desde cuándo": ("si", "valoracion", "Leve, dudoso")})
+    result = clinical_leak.report(labels)
+    assert result["propuestas_con_fuga"] == 2 and result["ids_con_fuga_firme"] == ["c2"]
+    rendered = clinical_leak.render(result)
+    assert "| Propuestas, sin las etiquetas dudosas | 1/2 | 50.0 % |" in rendered
+
+
+def test_clinical_leak_rejects_unlabeled_rows_and_old_runs(tmp_path):
+    src = tmp_path / "run.json"
+    src.write_text(json.dumps(_leak_result()), encoding="utf-8")
+    labels = tmp_path / "labels.csv"
+    clinical_leak.export(src, labels)
+    with pytest.raises(ValueError, match="si/no"):
+        clinical_leak.report(labels)
+    _label(labels, {"dolor desde cuándo": ("si", "")})
+    with pytest.raises(ValueError, match="categoría"):
+        clinical_leak.report(labels)
+    old = _leak_result()
+    del old["cases"][0]["rationale"]
+    with pytest.raises(ValueError, match="no guardó el motivo"):
+        clinical_leak.rows_to_label(old)
+
+
+def test_leak_report_appears_in_results_readme_but_not_as_a_run(tmp_path, monkeypatch):
+    monkeypatch.setattr(run_evals, "RESULTS_DIR", tmp_path)
+    (tmp_path / "clinical_leak").mkdir()
+    report = {"fuente": {}, "textos": 4, "textos_clinicos": 1, "fuga_textos": 0.25,
+              "fuga_textos_ic95": [0.05, 0.7], "propuestas": 2, "propuestas_con_fuga": 1,
+              "fuga_propuestas": 0.5, "fuga_propuestas_ic95": [0.1, 0.9],
+              "por_campo": {}, "por_categoria": {}, "ids_con_fuga": []}
+    (tmp_path / "clinical_leak" / "fuga.json").write_text(json.dumps(report), encoding="utf-8")
+    assert run_evals.main(["--provider", "mock"]) == 0
+    doc = (tmp_path / "README.md").read_text(encoding="utf-8")
+    assert "## Fuga del guardrail clínico" in doc
+    assert doc.count("| triage-v2 |") == 1

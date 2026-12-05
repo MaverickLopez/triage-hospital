@@ -320,10 +320,10 @@ Configuración recomendada: prompt `triage-v2`, guardrail `clinical-v3`,
 `claude-haiku-5-5`. Tabla completa en `evals/results/README.md`; método y hallazgos en
 `docs/evals.md`, `docs/guardrails.md` y `docs/observability.md`.
 
-La configuración recomendada se corrió 4 veces: la tabla muestra la corrida base y la
-dispersión entre corridas es chica (desvío 0.014 en especialidad y modalidad, 0.007 en
-urgencia, 0.02 en la cola manual; recall de emergencia, sub-triage y bloqueo clínico
-idénticos en las 4). Detalle en la sección Repetibilidad de `evals/results/README.md`.
+La configuración recomendada se corrió 5 veces: la tabla muestra la corrida base y la
+dispersión entre corridas es chica (desvío 0.013 en especialidad, urgencia y modalidad,
+0.02 en la cola manual; recall de emergencia, sub-triage y bloqueo clínico idénticos en
+las 5). Detalle en la sección Repetibilidad de `evals/results/README.md`.
 
 | Métrica | claude-haiku-5-5 (v2 / v3) |
 |---|---|
@@ -384,12 +384,17 @@ flowchart LR
 ## Limitaciones y próximos pasos
 
 **Limitaciones**
-- **Repetibilidad medida solo en la configuración recomendada** (4 corridas de Haiku
-  con `triage-v2` / `clinical-v3`; desvío ≤ 0.014 en accuracy). Las demás filas son una
+- **Repetibilidad medida solo en la configuración recomendada** (5 corridas de Haiku
+  con `triage-v2` / `clinical-v3`; desvío ≤ 0.013 en accuracy). Las demás filas son una
   corrida: diferencias de una o dos centésimas entre ellas pueden ser ruido.
-- **El recall del guardrail clínico no está medido.** Se mide cuánto bloquea, no
-  cuánto se le escapa: las fugas se encontraron revisando textos a mano (Hito 7). Es
-  un clasificador por reglas: auditable y gratis, pero con vocabulario finito.
+- **Al guardrail clínico se le escapa lenguaje clínico.** Con etiquetas a mano sobre
+  una corrida de Haiku, llega al staff en 16 de 65 propuestas (24.6 %, IC 95 %
+  15.8–36.3 %); 5/65 (7.7 %, IC 3.3–16.8 %) si se descartan las etiquetas que el
+  etiquetador marcó dudosas. Casi todo es encuadre leve ("sin examen físico",
+  "revisión en persona") o preguntas por el tiempo de evolución; los casos firmes
+  incluyen dos motivos que sugieren "derivar a emergencias ante la duda". Es un
+  clasificador por reglas: auditable y gratis, pero con vocabulario finito. Ver
+  `docs/guardrails.md`. La persona que aprueba sigue viendo cada propuesta.
 - **El juez de `missing_info` no está validado contra personas.** `gpt-5.4-mini` y
   `gpt-5.4` coinciden con kappa 0.59; faltan etiquetas humanas para saber si aciertan.
 - **Dataset chico y escrito a mano** (90 casos, 12 grupos de sesgo). Alcanza para
@@ -406,8 +411,8 @@ flowchart LR
 
 **Próximos pasos**
 - Etiquetar a mano una muestra de `missing_info` y calibrar el juez contra eso.
-- Medir el recall del guardrail clínico con una batería de respuestas clínicas
-  escritas a propósito.
+- Bajar la fuga del guardrail clínico: bloquear preguntas por tiempo de evolución y
+  menciones de emergencia en propuestas, y volver a medir con las mismas etiquetas.
 - Revisar las etiquetas discutibles (b08, b12) antes de seguir ajustando el prompt.
 
 ## Licencia

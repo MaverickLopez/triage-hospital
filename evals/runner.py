@@ -33,6 +33,7 @@ class CaseRecord(BaseModel):
     specialty: Specialty | None = None
     urgency: Urgency | None = None
     modality: Modality | None = None
+    rationale: str | None = None  # motivo generado (sobre texto enmascarado), para medir fugas
     missing_info: list[str] = []
     flags: list[ReviewFlag] = []
     manual_reason: str | None = None
@@ -58,7 +59,8 @@ def _outcome_fields(outcome: EmergencyReferral | Proposal | ManualReview) -> dic
     s = outcome.suggestion
     return {
         "outcome": "propuesta", "specialty": s.specialty, "urgency": s.urgency,
-        "modality": s.modality, "missing_info": list(s.missing_info), "flags": list(outcome.flags),
+        "modality": s.modality, "rationale": s.rationale, "missing_info": list(s.missing_info),
+        "flags": list(outcome.flags),
         "attempts": outcome.attempts, "input_tokens": outcome.input_tokens,
         "output_tokens": outcome.output_tokens, "masked_text": outcome.masked_text,
     }
