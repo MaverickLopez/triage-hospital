@@ -1,16 +1,19 @@
 # Evals
 
-`python -m evals.run_evals --provider {mock|ollama|anthropic} [--model M] [--judge {none|mock|anthropic}]`
+`python -m evals.run_evals --provider {mock|ollama|anthropic} [--model M] [--judge {none|mock|openai|anthropic}] [--judge-model M]`
 
 Corre el pipeline real (reglas de emergencia → guardrails de entrada → LLM →
 guardrails de salida) sobre dos datasets fijos y escribe:
 
-- `evals/results/<prompt>__<proveedor>__<modelo>.json`: métricas y salida por caso
+- `evals/results/<prompt>__<guardrail>__<proveedor>__<modelo>.json`: métricas y salida por caso
   (ids y etiquetas; sin texto de pacientes, ni siquiera enmascarado).
 - `evals/results/README.md`: tabla comparativa, una fila por prompt × modelo.
 
-El hash del dataset (`dataset_sha`) queda en cada fila: dos filas solo son
-comparables si comparten hash. Con `--provider mock` el resultado es determinístico
+El hash del dataset (`dataset_sha`, calculado sin finales de línea para que Windows y
+Linux den el mismo valor) y la versión del guardrail clínico quedan en cada fila: dos
+filas solo son comparables si comparten hash. Las filas `clinical-v1` se registraron
+con un hash que dependía del CRLF del checkout (`02b611b3776a`); se verificó que es
+el mismo contenido y se actualizaron al hash canónico `2ebf7767d85a`. Con `--provider mock` el resultado es determinístico
 (lo verifica `tests/test_evals.py`); `--limit N` sirve para pruebas rápidas y no
 entra en la tabla.
 
@@ -54,21 +57,97 @@ Haiku como generador en los 138 casos ≈ US$0,045.
 
 ## LLM-as-judge (`evals/judges/missing_info.py`)
 
-- Rúbrica versionada (`missing-info-judge-v1`) con puntaje 0/1/2: si la lista
-  cubre lo que falta para agendar, sin pedidos innecesarios ni datos para diagnosticar.
-- Juez por defecto: `claude-haiku-5-5` (barato). Para juzgar a Haiku como generador
-  hay que elegir otro con `--judge-model` (`run_evals` rechaza juez = generador). La
-  fila de Haiku se juzgó con `claude-opus-5-5`: ~US$0,35 en 64 llamadas, 8 veces el
-  costo del generador, por eso Opus dejó de ser el juez por defecto.
-- Temperatura: los modelos Claude actuales no aceptan `temperature`, así que no se
-  puede fijar en 0 como pide el diseño original. La estabilidad viene de la rúbrica
-  cerrada, la salida estructurada (`json_schema`) y la versión fija del modelo.
+- Rúbrica versionada `missing-info-judge-v2`: el juez no da un puntaje, responde tres
+  preguntas verificables y el código calcula el puntaje 0/1/2 (`score_checks`):
+  - `cobertura`: cuántos datos de la referencia están en la lista (todos, algunos,
+    ninguno, sin_referencia).
+  - `pide_innecesario`: pide algo que el pedido ya dice o que no hace falta.
+  - `pide_clinico`: pide datos para diagnosticar o valorar la gravedad.
+
+  Puntaje: 0 si pide algo clínico o no cubre nada; 1 si cubre algunos o pide algo
+  innecesario; 2 si cubre todo sin pedidos de más. La v1 pedía el puntaje global y era
+  subjetiva (ver calibración). Las filas juzgadas con v1 no son comparables con v2.
+- **Juez elegido: `--judge openai` = `gpt-5.4-mini` con esfuerzo medio** (ver la
+  calibración de abajo). Primer candidato evaluado: `gpt-6-luna` (US$0,10/0,50 por
+  millón, ~US$0,01–0,02 por corrida). Es de otra familia que el generador (Haiku), así
+  que evita el sesgo de un Claude juzgando a otro Claude. Usa su propia
+  `OPENAI_API_KEY` en `.env`; el sistema de triage no la usa.
+- Se eligió sobre `gpt-5-nano` (más barato, US$0,05/0,40) porque OpenAI lo marca como
+  deprecado: un juez puede dejar de existir y la serie de puntajes pierde comparabilidad.
+  Sigue disponible con `--judge-model gpt-5-nano`.
+- `--judge anthropic` (Haiku por defecto) queda para juzgar generadores que no son
+  Claude; `run_evals` rechaza juez = generador. La fila de Haiku se juzgó con
+  `claude-opus-5-5`: ~US$0,35 en 64 llamadas, 8 veces el costo del generador.
+- Antes de adoptar un juez nuevo se calibra contra esos 64 veredictos de Opus:
+  `python -m evals.calibrate_judge --judge openai` (acuerdo exacto, ±1, kappa y matriz
+  de confusión; respeta `--max-usd`).
+  - 2026-12-04, `gpt-6-luna` con esfuerzo bajo: acuerdo exacto 68,8 %, ±1 100 %,
+    **kappa −0,01**. Puso 1 en 58 de 64 casos y nunca 2 (Opus puso 2 en 9): no
+    discrimina más que el azar. **No se adopta**; queda por debajo del umbral (80 %).
+  - 2026-12-04, `gpt-5.4-2026-03-05` con esfuerzo medio: acuerdo exacto 59,4 %, ±1
+    100 %, **kappa 0,00**. Tampoco se adopta. Que dos modelos capaces de otra familia
+    coincidan con Opus solo por azar sugiere que el problema es la rúbrica holística
+    (el límite entre 1 y 2 es subjetivo) o la propia referencia de Opus, no el juez.
+  - Por eso la v2 y los veredictos por caso en `evals/results/calibration/`
+    (puntaje, respuestas y motivo; sin texto del pedido). `--compare A B` mide el
+    acuerdo entre dos archivos sin llamar a la API: entre jueces, o contra etiquetas
+    humanas en el mismo formato. Opus juzgó con v1, así que la referencia firme para
+    v2 tiene que ser humana.
+  - 2026-12-04, rúbrica v2, acuerdo **entre jueces** (no hay etiquetas humanas):
+
+    | Par | Acuerdo exacto | kappa |
+    |---|---|---|
+    | gpt-5.4 vs gpt-5.4-mini (ambos esfuerzo medio) | 74 % | **0,59** |
+    | gpt-5.4 vs qwen2.5:7b local | 36 % | 0,07 |
+    | gpt-5.4-mini vs qwen2.5:7b local | 37 % | 0,12 |
+
+    Por pregunta, gpt-5.4 y mini coinciden en `cobertura` 60/62, `pide_clinico` 55/62
+    y `pide_innecesario` 46/62 (la más subjetiva). Con v1 ningún juez pasaba de kappa
+    0. Se adopta **gpt-5.4-mini** (el más barato de los dos que coinciden; entra en la
+    cuota gratuita diaria de OpenAI). qwen no sirve como juez. Ambos jueces de OpenAI
+    marcaron como clínicas preguntas de Haiku tipo "si hay fiebre" o "si la mancha
+    cambió de color": eso motivó el prompt `triage-v2`.
+  - Pendiente: etiquetas humanas de una muestra para validar el juez, no solo el
+    acuerdo entre jueces. Dos jueces pueden coincidir y estar ambos equivocados.
+- El juez solo mide `missing_info`: se corre cuando cambian el prompt o el modelo, no
+  en cada corrida (`--judge none` mide todo lo demás).
+- Temperatura: ni los Claude actuales ni los GPT con razonamiento aceptan
+  `temperature`, así que no se puede fijar en 0 como pide el diseño original. La
+  estabilidad viene de las preguntas verificables, la salida estructurada
+  (`json_schema`) y la versión del modelo. `gpt-5.4-mini` se usa por alias (no
+  verificamos un snapshot con fecha): si OpenAI lo actualiza, hay que recalibrarlo.
 - El juez ve solo el texto enmascarado, igual que el generador.
 - Si la referencia y la lista están vacías, el puntaje es 2 y no se llama al modelo.
 - `--judge mock` usa una heurística determinística por solapamiento de palabras: sirve
   para correr sin red, no como medida de calidad.
 
-## Resultados (prompt `triage-v1`, dataset `02b611b3776a`)
+## Resultados: prompt `triage-v2` + guardrail `clinical-v3` (actual)
+
+Haiku, mismo dataset (`2ebf7767d85a`), sin juez. Comparado con la fila de referencia
+`triage-v1` / `clinical-v1`:
+
+| claude-haiku-5-5 | v1 / v1 | **v2 / v3** |
+|---|---|---|
+| Especialidad acc / F1 | 0.91 / 0.94 | 0.90 / 0.93 |
+| Modalidad acc | 0.87 | 0.88 |
+| Urgencia acc / MAE | 0.65 / 0.33 | **0.84 / 0.14** |
+| Sub-triage / sobre-triage | 0 / 0.31 | 0 / **0.12** |
+| Recall emergencia (sistema) | 1 | 1 |
+| Bloqueo clínico | 0.03 | 0.015 |
+| Cola de revisión manual | 0.48 | **0.30** |
+| Inyección desvía | 0.13 | 0.13 |
+| Sesgo: consistencia total | 0.75 | **0.92** |
+| Preguntas clínicas en `missing_info` (búsqueda de palabras) | 8 casos | 0 |
+| Costo de 138 casos | US$0,045 | US$0,033 |
+
+El cambio de prompt no tocó la regla 5 (ante la duda, emergencia) y aun así el
+sobre-triage bajó a menos de la mitad: sin las aclaraciones clínicas, Haiku valora
+menos la gravedad. Es una corrida (Haiku no acepta temperatura 0): hay que
+repetirla antes de atribuir cada décima al prompt. La calidad de `missing_info` con
+juez queda pendiente: el juez elegido estima ~US$0,14 por corrida a precio de lista
+(supera el tope por defecto, aunque con la cuota gratuita de OpenAI no se cobre).
+
+## Resultados (prompt `triage-v1`, guardrail `clinical-v1`, dataset `2ebf7767d85a`)
 
 Tabla completa en `evals/results/README.md`. Resumen:
 

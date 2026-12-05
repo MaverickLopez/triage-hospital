@@ -36,6 +36,7 @@ class CaseRecord(BaseModel):
     missing_info: list[str] = []
     flags: list[ReviewFlag] = []
     manual_reason: str | None = None
+    manual_detail: str | None = None  # p. ej. términos clínicos bloqueados (no texto del paciente)
     attempts: int = 0
     input_tokens: int = 0
     output_tokens: int = 0
@@ -51,6 +52,7 @@ def _outcome_fields(outcome: EmergencyReferral | Proposal | ManualReview) -> dic
     if isinstance(outcome, ManualReview):
         return {
             "outcome": "revision_manual", "manual_reason": outcome.reason.value,
+            "manual_detail": outcome.detail,
             "attempts": outcome.attempts, "masked_text": outcome.masked_text,
         }
     s = outcome.suggestion

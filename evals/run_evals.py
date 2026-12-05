@@ -1,8 +1,8 @@
 """Corre las evals y regenera la tabla de resultados.
 
     python -m evals.run_evals --provider mock
-    python -m evals.run_evals --provider ollama --judge anthropic
-    python -m evals.run_evals --provider anthropic --model claude-haiku-5-5 --judge anthropic
+    python -m evals.run_evals --provider anthropic --judge openai
+    python -m evals.run_evals --provider ollama --judge openai --judge-model gpt-5-nano
     python -m evals.run_evals --table-only
 
 Cada corrida guarda `evals/results/<prompt>__<proveedor>__<modelo>.json` (sin texto
@@ -21,12 +21,15 @@ from typing import Any
 
 from evals.dataset import BIAS_PATH, DATASET_PATH, load_cases, load_variants
 from evals.judges.missing_info import (
-    DEFAULT_JUDGE_MODEL,
+    DEFAULT_JUDGE_MODELS,
     JUDGE_VERSION,
+    LOCAL_JUDGES,
     HeuristicJudge,
     JudgeError,
     MissingInfoJudge,
     build_anthropic_judge,
+    build_ollama_judge,
+    build_openai_judge,
 )
 from evals.metrics import (
     bias_by_variant,
@@ -39,9 +42,10 @@ from evals.metrics import (
 )
 from evals.runner import CaseRecord, run_all
 from src.config import Settings
+from src.guardrails.clinical_content import GUARDRAIL_VERSION
 from src.llm.client import DEFAULT_MODELS, LLMError, build_llm
-from src.llm.pricing import cost_usd
-from src.llm.prompts.triage_v1 import PROMPT_VERSION
+from src.llm.pricing import PRICES, cost_usd
+from src.llm.prompts.triage_v2 import PROMPT_VERSION
 
 RESULTS_DIR = Path("evals/results")
 DEFAULT_MAX_USD = 0.10
@@ -77,15 +81,26 @@ class BudgetError(Exception):
 def _sha(paths: Sequence[Path]) -> str:
     digest = hashlib.sha256()
     for path in paths:
-        digest.update(path.read_bytes())
+        # Sin finales de línea: el mismo dataset da el mismo hash en Windows y Linux.
+        digest.update(path.read_bytes().replace(b"\r\n", b"\n"))
     return digest.hexdigest()[:12]
 
 
-def _judge(kind: str, settings: Settings, model: str) -> MissingInfoJudge | None:
+def judge_model(args: argparse.Namespace) -> str:
+    """Modelo del juez: el pedido con `--judge-model` o el por defecto de su proveedor."""
+    return str(args.judge_model or DEFAULT_JUDGE_MODELS.get(args.judge, ""))
+
+
+def _judge(kind: str, settings: Settings, model: str,
+           effort: str = "medium") -> MissingInfoJudge | None:
     if kind == "none":
         return None
     if kind == "mock":
         return HeuristicJudge()
+    if kind == "ollama":
+        return build_ollama_judge(settings.triage_ollama_base_url, model)
+    if kind == "openai":
+        return build_openai_judge(settings.openai_api_key, model, effort)
     return build_anthropic_judge(settings.anthropic_api_key, model)
 
 
@@ -124,15 +139,21 @@ def _metrics(main: list[CaseRecord], bias: list[CaseRecord], model: str,
 
 
 def _price(model: str, tokens: tuple[int, int], calls: int) -> float:
+    """Costo de `calls` llamadas a un modelo de nube; sin precio conocido, no se corre."""
+    if model not in PRICES:
+        raise BudgetError(f"{model} no tiene precio en src/llm/pricing.py: agregalo antes "
+                          "de usarlo, si no el tope de gasto no lo cubre")
     return calls * cost_usd(model, *tokens)
 
 
 def estimate_usd(args: argparse.Namespace, n_cases: int, n_variants: int) -> float:
     """Cota aproximada del gasto en API (el juez solo ve casos del dataset principal)."""
     model = args.model or DEFAULT_MODELS[args.provider]
-    cost = _price(model, GENERATOR_TOKENS, n_cases + n_variants)
-    if args.judge == "anthropic":
-        cost += _price(args.judge_model, JUDGE_TOKENS, n_cases)
+    cost = 0.0
+    if args.provider == "anthropic":  # mock y Ollama no cobran por token
+        cost += _price(model, GENERATOR_TOKENS, n_cases + n_variants)
+    if args.judge in DEFAULT_JUDGE_MODELS and args.judge not in LOCAL_JUDGES:
+        cost += _price(judge_model(args), JUDGE_TOKENS, n_cases)
     return cost
 
 
@@ -141,7 +162,7 @@ def run(args: argparse.Namespace) -> Path:
                         triage_llm_temperature=0.0)
     model = args.model or DEFAULT_MODELS[args.provider]
     llm = build_llm(settings)
-    judge = _judge(args.judge, settings, args.judge_model)
+    judge = _judge(args.judge, settings, judge_model(args), args.judge_effort)
     cases, variants = load_cases(), load_variants()
     if args.limit:
         cases, variants = cases[: args.limit], variants[: args.limit]
@@ -155,7 +176,8 @@ def run(args: argparse.Namespace) -> Path:
     if judge is not None:
         main = _apply_judge(main, judge)
     result = {
-        "prompt_version": PROMPT_VERSION, "provider": args.provider, "model": model,
+        "prompt_version": PROMPT_VERSION, "guardrail": GUARDRAIL_VERSION,
+        "provider": args.provider, "model": model,
         "judge": None if judge is None else {"name": judge.name, "rubric": JUDGE_VERSION},
         "dataset_sha": _sha([DATASET_PATH, BIAS_PATH]), "limit": args.limit or None,
         "created_at": datetime.now(UTC).isoformat(timespec="seconds"),
@@ -165,7 +187,8 @@ def run(args: argparse.Namespace) -> Path:
     }
     RESULTS_DIR.mkdir(parents=True, exist_ok=True)
     suffix = "__limit" if args.limit else ""
-    out = RESULTS_DIR / f"{PROMPT_VERSION}__{args.provider}__{model.replace(':', '-')}{suffix}.json"
+    name = f"{PROMPT_VERSION}__{GUARDRAIL_VERSION}__{args.provider}__{model.replace(':', '-')}"
+    out = RESULTS_DIR / f"{name}{suffix}.json"
     out.write_text(json.dumps(result, ensure_ascii=False, indent=1), encoding="utf-8")
     return out
 
@@ -207,11 +230,13 @@ def _cell(value: float | int | str | None) -> str:
 def render_table(results_dir: Path = RESULTS_DIR) -> str:
     rows = [json.loads(p.read_text(encoding="utf-8"))
             for p in sorted(results_dir.glob("*.json")) if "__limit" not in p.name]
-    header = ["Prompt", "Modelo", "Juez", "Dataset", *[c for c, _, _ in TABLE_COLUMNS]]
+    header = ["Prompt", "Guardrail", "Modelo", "Juez", "Dataset", *[c for c, _, _ in TABLE_COLUMNS]]
     lines = ["| " + " | ".join(header) + " |", "|" + "---|" * len(header)]
     for r in rows:
         judge = r["judge"]["name"] if r["judge"] else "–"
-        cells = [r["prompt_version"], f"{r['provider']}/{r['model']}", judge, r["dataset_sha"],
+        guardrail = r.get("guardrail", "clinical-v1")  # corridas previas al campo
+        cells = [r["prompt_version"], guardrail, f"{r['provider']}/{r['model']}", judge,
+                 r["dataset_sha"],
                  *[_cell(r["metrics"][s].get(m)) for _, s, m in TABLE_COLUMNS]]
         lines.append("| " + " | ".join(cells) + " |")
     return "\n".join(lines)
@@ -233,8 +258,12 @@ def _parser() -> argparse.ArgumentParser:
     p = argparse.ArgumentParser(description="Evals del triage administrativo")
     p.add_argument("--provider", choices=sorted(DEFAULT_MODELS), default="mock")
     p.add_argument("--model", default="", help="modelo; por defecto el del proveedor")
-    p.add_argument("--judge", choices=["none", "mock", "anthropic"], default="mock")
-    p.add_argument("--judge-model", default=DEFAULT_JUDGE_MODEL)
+    p.add_argument("--judge", choices=["none", "mock", *sorted(DEFAULT_JUDGE_MODELS)],
+                   default="mock")
+    p.add_argument("--judge-model", default="", help="modelo del juez; por defecto " + ", ".join(
+        f"{k}: {v}" for k, v in sorted(DEFAULT_JUDGE_MODELS.items())))
+    p.add_argument("--judge-effort", default="medium",
+                   help="esfuerzo de razonamiento del juez (solo openai)")
     p.add_argument("--max-usd", type=float, default=DEFAULT_MAX_USD,
                    help="aborta antes de llamar a la API si el costo estimado lo supera")
     p.add_argument("--limit", type=int, default=0, help="solo los primeros N (no entra en tabla)")
@@ -249,8 +278,8 @@ def main(argv: Sequence[str] | None = None) -> int:
     args = _parser().parse_args(argv)
     if hasattr(sys.stdout, "reconfigure"):
         sys.stdout.reconfigure(encoding="utf-8")
-    if args.judge == "anthropic" and args.provider == "anthropic" \
-            and (args.model or DEFAULT_MODELS["anthropic"]) == args.judge_model:
+    if args.judge in DEFAULT_JUDGE_MODELS \
+            and (args.model or DEFAULT_MODELS[args.provider]) == judge_model(args):
         print("El juez debe ser un modelo distinto al generador.", file=sys.stderr)
         return 2
     try:

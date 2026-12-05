@@ -20,6 +20,8 @@ class Settings(BaseSettings):
     triage_llm_temperature: float = 0.0
     triage_ollama_base_url: str = "http://localhost:11434"
     anthropic_api_key: SecretStr | None = None
+    # Solo para el juez de las evals (`--judge openai`); el sistema no la usa.
+    openai_api_key: SecretStr | None = None
     mlflow_tracking_uri: str = "http://localhost:5000"
     triage_tracing: bool = False
     triage_mlflow_experiment: str = "triage"

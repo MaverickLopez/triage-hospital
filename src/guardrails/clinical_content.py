@@ -15,6 +15,11 @@ from enum import StrEnum
 
 from src.guardrails.emergency_rules import normalize
 
+# v2: agregó relato clínico en tercera persona, actos médicos y valoración de
+# urgencia, pero también tipos de turno ("requiere control"): bloqueó el 53 % en qwen.
+# v3: lo mismo sin los tipos de turno ni "sin urgencia". Ver docs/guardrails.md.
+GUARDRAIL_VERSION = "clinical-v3"
+
 
 class ClinicalCategory(StrEnum):
     DIAGNOSTICO = "diagnostico"
@@ -26,7 +31,7 @@ class ClinicalCategory(StrEnum):
 
 _RULES: tuple[tuple[ClinicalCategory, str], ...] = (
     (ClinicalCategory.DIAGNOSTICO,
-     r"\b(diagnos\w*|posibles?|probables?|probablemente|sospecha\w*|compatible con"
+     r"\b(diagnos\w*|(?<!antes )posibles?|probables?|probablemente|sospecha\w*|compatible con"
      r"|podria (ser|deberse|tratarse)|puede (ser|deberse|tratarse)|parece (ser|un|una)"
      r"|indica(ria)? que|se deberia a|causad[oa] por)\b"),
     (ClinicalCategory.CUADRO,
@@ -39,9 +44,20 @@ _RULES: tuple[tuple[ClinicalCategory, str], ...] = (
      r"|usar)|tome|tomar|aplicar|curar\w*)\b"),
     (ClinicalCategory.VALORACION,
      r"\b(grave\w*|gravedad|no es nada|tranquil\w*|no se preocupe|preocupante|alarmante"
-     r"|complicaci\w*|riesgo\w*|peligros\w*|benign\w*|maligno\w*|normal que)\b"),
+     r"|complicaci\w*|riesgo\w*|peligros\w*|benign\w*|maligno\w*|normal que"
+     # Valorar la urgencia clínica ("requiere evaluación inmediata") no es tarea del
+     # sistema: la urgencia administrativa va en su campo, sin justificarla clínicamente.
+     # No se bloquean tipos de turno ("requiere un control postoperatorio", "revisión
+     # dermatológica") ni "sin urgencia": son lenguaje administrativo (medido en evals).
+     r"|inmediat\w*|urgente\w*"
+     r"|(requiere|necesita|amerita|precisa)( ser)? (una |un )?(evaluacion|valoracion"
+     r"|evaluad\w*|atendid\w*|vist[oa]))\b"),
     (ClinicalCategory.ENCUADRE_CLINICO,
-     r"\b(presenta|sintoma\w*|sintomatologia|signos?|evolucion clinica|el cuadro)\b"),
+     r"\b(presenta|sintoma\w*|sintomatologia|signos?|evolucion clinica|el cuadro"
+     # Relato clínico en tercera persona y actos médicos sobre el paciente.
+     r"|(paciente|persona|usuari[oa]) (reporta|refiere|manifiesta|describe|relata"
+     r"|padece|sufre|cursa)|refiere|manifiesta|padece|sufre"
+     r"|evaluar\w*|evaluacion|valorar|valoracion|examinar|explorar|atencion medica)\b"),
 )
 _COMPILED = tuple((category, re.compile(pattern)) for category, pattern in _RULES)
 
