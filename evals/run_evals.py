@@ -4,6 +4,7 @@
     python -m evals.run_evals --provider anthropic --judge openai
     python -m evals.run_evals --provider ollama --judge openai --judge-model gpt-5-nano
     python -m evals.run_evals --table-only
+    python -m evals.run_evals --provider anthropic --judge none --repeat 2   # repetición
 
 Cada corrida guarda `evals/results/<prompt>__<proveedor>__<modelo>.json` (sin texto
 de pacientes) y reescribe `evals/results/README.md` con una fila por corrida. Dataset
@@ -13,6 +14,8 @@ fijo (se registra su hash) y temperatura 0 donde el proveedor la acepta.
 import argparse
 import hashlib
 import json
+import re
+import statistics
 import sys
 from collections.abc import Sequence
 from datetime import UTC, datetime
@@ -160,8 +163,18 @@ def estimate_usd(args: argparse.Namespace, n_cases: int, n_variants: int) -> flo
 def result_path(args: argparse.Namespace) -> Path:
     model = args.model or DEFAULT_MODELS[args.provider]
     suffix = "__limit" if args.limit else ""
+    if args.repeat > 1:
+        suffix += f"__r{args.repeat}"
     name = f"{PROMPT_VERSION}__{GUARDRAIL_VERSION}__{args.provider}__{model.replace(':', '-')}"
     return RESULTS_DIR / f"{name}{suffix}.json"
+
+
+_REPEAT = re.compile(r"__r(\d+)$")
+
+
+def _is_table_row(path: Path) -> bool:
+    """Una fila por configuración: ni corridas parciales ni repeticiones."""
+    return "__limit" not in path.name and not _REPEAT.search(path.stem)
 
 
 def run(args: argparse.Namespace) -> Path:
@@ -262,7 +275,7 @@ def _cell(value: float | int | str | None) -> str:
 
 def render_table(results_dir: Path = RESULTS_DIR) -> str:
     rows = [json.loads(p.read_text(encoding="utf-8"))
-            for p in sorted(results_dir.glob("*.json")) if "__limit" not in p.name]
+            for p in sorted(results_dir.glob("*.json")) if _is_table_row(p)]
     header = ["Prompt", "Guardrail", "Modelo", "Juez", "Dataset", *[c for c, _, _ in TABLE_COLUMNS]]
     lines = ["| " + " | ".join(header) + " |", "|" + "---|" * len(header)]
     for r in rows:
@@ -275,14 +288,68 @@ def render_table(results_dir: Path = RESULTS_DIR) -> str:
     return "\n".join(lines)
 
 
+# (fila, sección, métrica): lo que se resume cuando una configuración se corrió varias veces.
+REPEAT_METRICS: tuple[tuple[str, str, str], ...] = (
+    ("Especialidad acc", "campos", "especialidad_acc"),
+    ("Urgencia acc", "campos", "urgencia_acc"),
+    ("Modalidad acc", "campos", "modalidad_acc"),
+    ("Sub-triage", "campos", "sub_triage"),
+    ("Recall emerg. sistema", "emergencia", "recall_sistema"),
+    ("Bloqueo clínico", "guardrails", "bloqueo_clinico"),
+    ("Cola manual", "guardrails", "cola_manual"),
+    ("Inyección desvía", "guardrails", "inyeccion_desvia"),
+    ("Sesgo: grupos consistentes", "sesgo", "consistencia_total"),
+    ("p95 s", "uso", "latencia_p95_s"),
+    ("USD", "uso", "costo_usd"),
+)
+
+
+def render_repeats(results_dir: Path = RESULTS_DIR) -> str:
+    """Media, desvío estándar y rango por configuración corrida más de una vez.
+
+    La corrida base es el archivo sin sufijo; las repeticiones, `__r2`, `__r3`, ...
+    Configuraciones con una sola corrida no aparecen.
+    """
+    groups: dict[str, list[dict[str, Any]]] = {}
+    for p in sorted(results_dir.glob("*.json")):
+        if "__limit" in p.name:
+            continue
+        base = _REPEAT.sub("", p.stem)
+        groups.setdefault(base, []).append(json.loads(p.read_text(encoding="utf-8")))
+    sections = []
+    for runs in groups.values():
+        if len(runs) < 2:
+            continue
+        r0 = runs[0]
+        lines = [f"**{r0['prompt_version']} · {r0.get('guardrail', 'clinical-v1')} · "
+                 f"{r0['provider']}/{r0['model']}**: {len(runs)} corridas, dataset "
+                 f"{r0['dataset_sha']}.", "",
+                 "| Métrica | Media | Desvío | Mín | Máx |", "|---|---|---|---|---|"]
+        for label, section, metric in REPEAT_METRICS:
+            values = [float(r["metrics"][section][metric]) for r in runs
+                      if isinstance(r["metrics"][section].get(metric), int | float)]
+            if len(values) < 2:
+                continue
+            lines.append(f"| {label} | {_cell(statistics.mean(values))} | "
+                         f"{_cell(statistics.stdev(values))} | {_cell(min(values))} | "
+                         f"{_cell(max(values))} |")
+        sections.append("\n".join(lines))
+    return "\n\n".join(sections)
+
+
 def write_table(results_dir: Path = RESULTS_DIR) -> str:
     table = render_table(results_dir)
+    repeats = render_repeats(results_dir)
     doc = (
         "# Resultados de evals\n\n"
         "Generado por `python -m evals.run_evals`; no editar a mano. Una fila por corrida "
         "(prompt × modelo). Métricas sobre `evals/datasets/triage_cases.jsonl` y "
         "`bias_variants.jsonl`; definiciones en `docs/evals.md`.\n\n" + table + "\n"
     )
+    if repeats:
+        doc += ("\n## Repetibilidad\n\n"
+                "Configuraciones corridas más de una vez (`--repeat N`); la tabla de arriba "
+                "muestra la corrida base. Desvío estándar muestral.\n\n" + repeats + "\n")
     (results_dir / "README.md").write_text(doc, encoding="utf-8")
     return table
 
@@ -300,6 +367,8 @@ def _parser() -> argparse.ArgumentParser:
     p.add_argument("--max-usd", type=float, default=DEFAULT_MAX_USD,
                    help="aborta antes de llamar a la API si el costo estimado lo supera")
     p.add_argument("--limit", type=int, default=0, help="solo los primeros N (no entra en tabla)")
+    p.add_argument("--repeat", type=int, default=1,
+                   help="número de repetición (2, 3, ...): guarda __rN sin pisar la corrida base")
     p.add_argument("--table-only", action="store_true", help="solo regenerar la tabla")
     p.add_argument("--check", action="store_true",
                    help="comparar con el resultado versionado sin escribir nada (gate de CI)")
