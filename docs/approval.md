@@ -72,3 +72,22 @@ la agenda; los 3 quedaron en el feedback.
    crear el evento en el calendario; rechazar otra no debe crear nada.
 
 Recomendado: usar un calendario secundario de prueba en lugar de `primary`.
+
+Google descarga las credenciales como `client_secret_….json`: ese nombre también está
+en `.gitignore`, pero conviene renombrarlo a `credentials.json`. En modo prueba el
+token vence a los 7 días; para renovarlo, repetir el paso 3.
+
+### Resultado (2026-12-05)
+
+Con una cuenta real, un calendario secundario de prueba y la cola de ejemplo
+(proveedor mock, sin costo de API):
+
+- `google-auth` pidió solo el permiso de eventos (`calendar.events`) y guardó el token
+  en `data/runtime/`.
+- Aprobar q002 creó **un** evento: "Turno pediatria (presencial)", lunes 7 de
+  diciembre de 9:00 a 9:30 (primer hueco hábil desde el sábado), con la descripción
+  "Solicitud: q002 / Urgencia administrativa: prioritaria / Agendado por
+  triage-hospital tras aprobación humana." Sin nombre ni texto del paciente.
+- Rechazar q003 no creó nada.
+- El log y `feedback.jsonl` registraron las dos decisiones, con el id del evento de
+  Google en la aprobada.

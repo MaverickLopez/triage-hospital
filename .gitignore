@@ -10,6 +10,7 @@ mlflow.db
 data/runtime/
 credentials*.json
 token*.json
+client_secret*.json
 
 # Config local de herramientas (preview del navegador)
 .claude/launch.json
