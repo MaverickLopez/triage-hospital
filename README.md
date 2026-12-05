@@ -226,16 +226,70 @@ Estas reglas aplican a cualquiera que trabaje en el repo, incluido Claude Code e
 
 ## Instalación y ejecución
 
-> Se completa en los Hitos 0 y 9. Debe permitir una instalación desde cero siguiendo solo este README.
+Requisitos: **Python 3.14** (las versiones de `requirements.txt` están verificadas en
+3.14) y git. Docker solo hace falta para los servicios opcionales (Ollama, MLflow).
+**No se necesita ninguna clave**: por defecto el LLM es `mock` y la agenda es el
+simulador local.
+
+### 1. Instalar
+
+Linux / macOS:
 
 ```bash
-git clone <repo>
-cd <repo>
-python -m venv .venv && source .venv/bin/activate   # Windows: py -m venv .venv; .venv\Scripts\activate
+git clone https://github.com/MaverickLopez/triage-hospital.git
+cd triage-hospital
+python3.14 -m venv .venv
+source .venv/bin/activate
 pip install -r requirements.txt
-cp .env.example .env   # completar solo si se usa el proveedor en la nube o Google Calendar
-pytest
+cp .env.example .env
 ```
+
+Windows (PowerShell):
+
+```powershell
+git clone https://github.com/MaverickLopez/triage-hospital.git
+cd triage-hospital
+py -3.14 -m venv .venv
+.venv\Scripts\Activate.ps1
+pip install -r requirements.txt
+Copy-Item .env.example .env
+```
+
+Si PowerShell no deja ejecutar `Activate.ps1`, habilitalo solo para esa ventana con
+`Set-ExecutionPolicy -Scope Process RemoteSigned` y volvé a activarlo.
+
+El `.env` copiado ya funciona sin cambios (modo mock + simulador local).
+
+### 2. Verificar
+
+```bash
+pytest            # todos los tests, sin red ni claves
+```
+
+### 3. Usarlo en modo mock (sin claves)
+
+```bash
+python -m src.cli queue     # lista la cola "Sin triage" de ejemplo (6 solicitudes sintéticas)
+python -m src.cli triage    # la procesa: 1 derivación de emergencia por reglas + propuestas
+python -m src.cli ui        # cola de aprobación en http://127.0.0.1:8000 (Ctrl+C para salir)
+python -m evals.run_evals --provider mock   # evals; reescribe evals/results/README.md
+```
+
+`triage` guarda las propuestas en `data/runtime/` (ignorado por git). En la UI,
+aprobar o editar agenda el turno en el simulador local (`data/runtime/`), y rechazar
+no toca la agenda.
+
+### 4. Opcional: modelos reales, MLflow y Google Calendar
+
+Todo se configura en `.env` (ver los comentarios de `.env.example`):
+
+| Para | Configurar |
+|---|---|
+| Claude (recomendado) | `TRIAGE_LLM_PROVIDER=anthropic` y `ANTHROPIC_API_KEY`. Modelo por defecto `claude-haiku-5-5` (~US$0,00024 por solicitud) |
+| Modelo local (el texto no sale de la máquina) | `docker compose up -d ollama`, `docker compose exec ollama ollama pull qwen2.5:7b` y `TRIAGE_LLM_PROVIDER=ollama` |
+| Trazas y métricas | `docker compose up -d mlflow` y `TRIAGE_TRACING=true`; interfaz en http://localhost:5000 |
+| Google Calendar | Pasos en `docs/approval.md` (`TRIAGE_CALENDAR_BACKEND=google` y `python -m src.cli google-auth`) |
+| Evals con modelo real y juez | `python -m evals.run_evals --provider anthropic --judge openai` (juez con `OPENAI_API_KEY`). Aborta antes de gastar si el costo estimado supera `--max-usd` (US$0,10 por defecto); ver `docs/evals.md` |
 
 ## Resultados
 
