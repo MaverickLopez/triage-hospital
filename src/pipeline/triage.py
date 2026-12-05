@@ -25,7 +25,7 @@ from src.guardrails.output import OutputCheck, ReviewFlag, check_output, review_
 from src.guardrails.pii import mask_pii
 from src.llm.client import LLMError, LLMResult, TriageLLM
 from src.llm.schemas import TriageSuggestion
-from src.models import AppointmentRequest
+from src.models import AppointmentRequest, Classification
 from src.observability.structured_log import log_event
 from src.observability.tracing import current_trace_id, span, tag_trace
 from src.pipeline.routing import EmergencyReferral, route
@@ -69,6 +69,7 @@ class Proposal(BaseModel):
     output_tokens: int
     created_at: datetime
     event_id: str | None = None  # turno creado tras la aprobación humana
+    final: Classification | None = None  # con qué se agendó (puede diferir de la sugerencia)
     decided_at: datetime | None = None
 
 
@@ -87,6 +88,7 @@ class ManualReview(BaseModel):
     created_at: datetime
     status: ProposalStatus = ProposalStatus.PENDIENTE
     event_id: str | None = None
+    final: Classification | None = None
     decided_at: datetime | None = None
 
 

@@ -22,8 +22,8 @@ from src.integrations.google_calendar import (
     GoogleCalendarConnector,
     first_free_slot,
 )
-from src.models import Modality, Specialty, Urgency
-from src.pipeline.approval import ApprovalService, Classification, DecisionError
+from src.models import Classification, Modality, Specialty, Urgency
+from src.pipeline.approval import ApprovalService, DecisionError
 from src.pipeline.store import ResultStore
 from src.pipeline.triage import ManualReason, ManualReview, ProposalStatus
 from src.ui.app import create_app
@@ -99,6 +99,24 @@ def test_edit_books_the_human_classification_and_logs_the_diff(store):
     assert calendar.booked[0].specialty is Specialty.OFTALMOLOGIA
     fb = store.feedback()[0]
     assert fb["final"]["specialty"] == "oftalmologia" and "specialty" in fb["changed_fields"]
+    stored = next(p for p in store.proposals() if p.request_id == "q001")
+    assert stored.final == final  # queda en la propuesta, no solo en el feedback
+
+
+def test_approve_records_the_suggestion_as_final(store):
+    decided = ApprovalService(store, SpyCalendar()).approve("q002")
+    s = decided.suggestion
+    assert decided.final == Classification(specialty=s.specialty, urgency=s.urgency,
+                                           modality=s.modality)
+
+
+def test_proposals_saved_before_the_final_field_still_load(store, tmp_path):
+    path = tmp_path / "proposals.json"
+    data = json.loads(path.read_text(encoding="utf-8"))
+    for item in data:
+        item.pop("final", None)
+    path.write_text(json.dumps(data), encoding="utf-8")
+    assert all(p.final is None for p in store.proposals())
 
 
 def test_emergency_urgency_is_never_booked(store):
@@ -172,6 +190,32 @@ def test_form_reject_without_js_redirects_and_does_not_book(client):
     assert r.status_code == 303 and r.headers["location"] == "/"
     assert calendar.booked == []
     assert "Rechazada: no se tocó la agenda" in http.get("/").text
+
+
+def test_edited_card_shows_what_was_booked_not_the_suggestion(client, store):
+    http, calendar = client
+    suggested = next(p.suggestion for p in store.proposals() if p.request_id == "q001")
+    form = {"specialty": "oftalmologia", "urgency": "prioritaria", "modality": "virtual"}
+    assert suggested.specialty.value != "oftalmologia"
+    card = http.post("/propuestas/q001/editar", data=form, headers={"HX-Request": "true"}).text
+    assert "Agendado: oftalmologia / prioritaria / virtual" in card
+    assert f"sugerencia: {suggested.specialty.value}" in card
+    assert calendar.booked[0].specialty is Specialty.OFTALMOLOGIA
+    page = http.get("/").text
+    assert "Agendado: oftalmologia / prioritaria / virtual" in page
+
+
+def test_approved_card_does_not_repeat_the_suggestion(client):
+    http, _ = client
+    card = http.post("/propuestas/q002/aprobar", headers={"HX-Request": "true"}).text
+    assert "Agendado: " in card and "sugerencia:" not in card
+
+
+def test_manual_card_shows_what_was_booked(client):
+    http, _ = client
+    form = {"specialty": "clinica_general", "urgency": "rutina", "modality": "virtual"}
+    card = http.post("/revision/m1/clasificar", data=form, headers={"HX-Request": "true"}).text
+    assert "Agendado: clinica_general / rutina / virtual" in card
 
 
 def test_edit_form_rejects_values_outside_the_closed_lists(client):

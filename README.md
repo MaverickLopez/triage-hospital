@@ -391,9 +391,6 @@ flowchart LR
 - **Sobre-triage del 12 %:** la regla "ante la duda, emergencia" es deliberada (el
   peor error es un falso negativo), pero lleva casos a revisión manual.
 - **La UI no tiene autenticación ni CSRF:** pensada para localhost (ver `docs/approval.md`).
-- **Una propuesta editada muestra la sugerencia original** en "Decididas recientemente":
-  la clasificación final se agenda y queda en `feedback.jsonl`, pero la tarjeta no la
-  muestra (visto al grabar la demo).
 - **Google Calendar** está probado contra el mock HTTP oficial; la prueba con una
   cuenta real queda a cargo del dueño del repo (Hito 7).
 - **Con el proveedor en la nube el texto enmascarado sale de la máquina.** El
