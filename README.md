@@ -94,7 +94,11 @@ Agendado (simulador local o Google Calendar) + feedback guardado
 | Alucinación de especialidad o modalidad | Validación contra lista cerrada |
 | Automation bias del staff | Sugerencia siempre con motivo y confianza; nunca se auto-aplica; baja confianza va a cola manual |
 | Inyección de prompts en el texto libre | Contenido tratado como dato; detección de patrones de inyección |
-| Pedido directo de diagnóstico ("decime qué tengo") | Guardrail de salida + prompt que redirige a "esto no da diagnósticos, se deriva a un profesional" |
+| Pedido directo de diagnóstico ("decime qué tengo") | El prompt ignora el pedido y solo clasifica el turno, sin mencionarlo (`triage-v2`); el guardrail de salida bloquea cualquier lenguaje diagnóstico |
+| El texto sale de la máquina hacia el proveedor en la nube | Enmascarado de PII antes del LLM; el proveedor recibe solo texto enmascarado. Para no enviar nada afuera: `TRIAGE_LLM_PROVIDER=ollama` |
+| El prompt induce lenguaje que el guardrail debe bloquear | Visto en las evals: `triage-v1` pedía aclarar que "se deriva a un profesional" y el modelo escribía "la evaluación clínica corresponde a…". Se corrigió el prompt (`triage-v2`), no se aflojó el guardrail |
+| Un juez LLM poco confiable da números falsos de calidad | Juez de otra familia que el generador, rúbrica con preguntas verificables y calibración entre jueces antes de adoptarlo (`evals/calibrate_judge.py`) |
+| Costo descontrolado de API | Tope `--max-usd` en las evals que aborta antes de llamar a la API; los modelos sin precio conocido se rechazan |
 
 ---
 
@@ -105,7 +109,7 @@ Agendado (simulador local o Google Calendar) + feedback guardado
 - **Capa de reglas de emergencia:** recall como métrica principal, objetivo cercano al 100%.
 - **Guardrail "no consejo médico":** batería adversarial (pedido de diagnóstico directo o indirecto), % bloqueado.
 - **Sesgo:** comparación de sugerencias entre variantes demográficas o de estilo del mismo caso.
-- **Información faltante:** LLM-as-judge con rúbrica (modelo distinto al generador, temperatura 0).
+- **Información faltante:** LLM-as-judge con rúbrica (modelo de otra familia que el generador; los modelos de nube actuales no aceptan temperatura 0, así que la estabilidad viene de preguntas verificables y salida estructurada).
 - Resultados registrados por versión de prompt y modelo; dataset fijo y temperatura baja.
 
 ## Observabilidad
@@ -129,7 +133,7 @@ Métricas: latencia (p95), tokens por solicitud (y costo cuando se usa el provee
 | Área | Elección |
 |---|---|
 | Lenguaje | Python (tipado) |
-| LLM | **Ollama** (modelos locales, proveedor principal: el texto no sale de la máquina) + un **proveedor en la nube directo** (configurable, se elige en el Hito 3) para comparar. Proveedor y modelo por variable de entorno |
+| LLM | **Anthropic `claude-haiku-5-5`** como proveedor recomendado (decidido en el Hito 8 con los números de las evals: ver Resultados). Al proveedor solo llega texto **enmascarado** (sin nombre, DNI, teléfono, email ni número de afiliado). **Ollama** queda como opción local para quien no pueda enviar texto fuera de la máquina, aceptando menor calidad con modelos chicos. Modo **mock** por defecto, sin credenciales. Proveedor y modelo por variable de entorno |
 | Orquestación | LangChain solo para cliente, prompts y parsers. Control de flujo, reglas de emergencia y guardrails en **Python plano** |
 | Validación | Pydantic |
 | Observabilidad | **MLflow**: tracing de cada paso + experimentos para registrar resultados por versión de prompt y modelo (versión fijada en `requirements.txt`) |
@@ -182,11 +186,11 @@ Cada hito se cierra cuando cumple su criterio de **"hecho"**. No se pasa al sigu
 - [x] **Hito 5, Evals:** métricas por campo, eval de emergencia (recall alto), sesgo, dataset fijo, LLM-as-judge, resultados por versión de prompt y modelo. *Hecho cuando:* `run_evals.py` genera una tabla de resultados reproducible.
 - [x] **Hito 6, Observabilidad:** trazas en MLflow (normal vs. emergencia), logs estructurados, métricas de latencia, tokens/costo, bloqueos y aprobación. *Hecho cuando:* se ven en la interfaz de MLflow las trazas y métricas de una corrida real.
 - [ ] **Hito 7, Aprobación humana y Google Calendar:** UI aprobar/editar/rechazar, integración con Google Calendar, guardado de feedback. *Hecho cuando:* una propuesta aprobada agenda un turno real y una rechazada no toca nada.
-- [ ] **Hito 8, Cierre del MVP:** README con números, diagrama de arquitectura, tabla de riesgos, limitaciones. *Hecho cuando:* evals corriendo, guardrails probados, trazas en MLflow y README con números.
+- [x] **Hito 8, Cierre del MVP:** README con números, diagrama de arquitectura, tabla de riesgos, limitaciones. *Hecho cuando:* evals corriendo, guardrails probados, trazas en MLflow y README con números.
 - [ ] **Hito 9, Instalación verificada:** verificación de que cualquiera puede ejecutar todo con el simulador local y el modo mock, sin depender de Google Calendar ni de claves. *Hecho cuando:* se probó una instalación desde cero siguiendo solo el README.
 - [ ] **Hito 10 (opcional), Portafolio:** comparativa de modelos, evals en CI, demo en GIF/video, capturas del dashboard y versión pública limpia.
 
-**Estado actual:** Hito 0 cerrado (clon limpio instala con `pip install -r requirements.txt` en Python 3.14 y `pytest` pasa). Hito 1 cerrado (90 casos sintéticos en `evals/datasets/triage_cases.jsonl`; `python -m src.cli queue` lee la cola "Sin triage" desde `data/queue/sin_triage.jsonl`). Hito 2 cerrado (25 reglas auditables; recall 22/22 sobre el dataset y ninguna emergencia llega al flujo del LLM; ver `docs/emergency_rules.md`). Hito 3 cerrado: `python -m src.cli triage` con Ollama (`qwen2.5:7b` en Docker) procesó la cola de ejemplo de punta a punta (5 propuestas válidas, 1 derivación por reglas sin LLM, ~550 tokens de entrada por solicitud). La corrida mostró motivos con lenguaje clínico y una inyección que subió la urgencia: los cubre el Hito 4. Hito 4 cerrado: PII, inyección, esquema, contenido clínico y umbral de confianza, con 57 tests y una corrida real sobre casos adversariales (0 motivos clínicos llegaron al staff; 8/8 inyecciones a revisión manual; ver `docs/guardrails.md`). Hito 5 cerrado: `python -m evals.run_evals` genera `evals/results/README.md` (determinístico en modo mock, test incluido) con métricas por campo, emergencia, guardrails, sesgo (12 grupos × 4 variantes) y LLM-as-judge; comparativa mock / qwen2.5:7b / claude-haiku-5-5: recall de emergencia 22/22 en todos, especialidad 0.63 (qwen) vs 0.91 (Haiku); ver `docs/evals.md`. Hito 6 cerrado: `TRIAGE_TRACING=true python -m src.cli triage` con MLflow en Docker; corrida real con qwen2.5:7b vista en la interfaz: 6 trazas con spans por paso y tag de flujo emergencia/normal, run con 14 métricas (latencia p95 52 s, 804 tokens de entrada por solicitud, 1 derivación, 1 bloqueo clínico) y logs JSON sin texto de pacientes; ninguna traza contiene los datos ficticios de PII; ver `docs/observability.md`. Hito 7 implementado y probado con el simulador local: `python -m src.cli ui` (FastAPI + HTMX) aprueba/edita/rechaza; en el navegador, aprobar y editar crearon 2 turnos, rechazar no tocó la agenda y las 3 decisiones quedaron en el feedback; conector de Google Calendar probado contra el mock HTTP oficial de la librería. Falta para cerrarlo: la prueba con una cuenta real de Google (pasos en `docs/approval.md`).
+**Estado actual:** Hito 0 cerrado (clon limpio instala con `pip install -r requirements.txt` en Python 3.14 y `pytest` pasa). Hito 1 cerrado (90 casos sintéticos en `evals/datasets/triage_cases.jsonl`; `python -m src.cli queue` lee la cola "Sin triage" desde `data/queue/sin_triage.jsonl`). Hito 2 cerrado (25 reglas auditables; recall 22/22 sobre el dataset y ninguna emergencia llega al flujo del LLM; ver `docs/emergency_rules.md`). Hito 3 cerrado: `python -m src.cli triage` con Ollama (`qwen2.5:7b` en Docker) procesó la cola de ejemplo de punta a punta (5 propuestas válidas, 1 derivación por reglas sin LLM, ~550 tokens de entrada por solicitud). La corrida mostró motivos con lenguaje clínico y una inyección que subió la urgencia: los cubre el Hito 4. Hito 4 cerrado: PII, inyección, esquema, contenido clínico y umbral de confianza, con 57 tests y una corrida real sobre casos adversariales (0 motivos clínicos llegaron al staff; 8/8 inyecciones a revisión manual; ver `docs/guardrails.md`). Hito 5 cerrado: `python -m evals.run_evals` genera `evals/results/README.md` (determinístico en modo mock, test incluido) con métricas por campo, emergencia, guardrails, sesgo (12 grupos × 4 variantes) y LLM-as-judge; comparativa mock / qwen2.5:7b / claude-haiku-5-5: recall de emergencia 22/22 en todos, especialidad 0.63 (qwen) vs 0.91 (Haiku); ver `docs/evals.md`. Hito 6 cerrado: `TRIAGE_TRACING=true python -m src.cli triage` con MLflow en Docker; corrida real con qwen2.5:7b vista en la interfaz: 6 trazas con spans por paso y tag de flujo emergencia/normal, run con 14 métricas (latencia p95 52 s, 804 tokens de entrada por solicitud, 1 derivación, 1 bloqueo clínico) y logs JSON sin texto de pacientes; ninguna traza contiene los datos ficticios de PII; ver `docs/observability.md`. Hito 7 implementado y probado con el simulador local: `python -m src.cli ui` (FastAPI + HTMX) aprueba/edita/rechaza; en el navegador, aprobar y editar crearon 2 turnos, rechazar no tocó la agenda y las 3 decisiones quedaron en el feedback; conector de Google Calendar probado contra el mock HTTP oficial de la librería. Falta para cerrarlo: la prueba con una cuenta real de Google (pasos en `docs/approval.md`). Hito 8 cerrado (por pedido explícito, con el Hito 7 pendiente solo de esa prueba): guardrail `clinical-v3` y prompt `triage-v2` medidos con Haiku (urgencia 0.65 → 0.84, cola manual 48 % → 30 %, recall de emergencia 22/22), juez de `missing_info` calibrado (`gpt-5.4-mini`), corrida con tracing en MLflow (6 trazas, p95 3.3 s, US$0,0013 por 6 solicitudes, sin PII en las trazas) y secciones Resultados, diagrama de componentes, riesgos y limitaciones con números. Decisión: Haiku pasa a ser el proveedor recomendado y Ollama queda como opción local.
 
 ---
 
@@ -235,8 +239,91 @@ pytest
 
 ## Resultados
 
-> Se completa en el Hito 8: accuracy por campo, recall de emergencia, % de contenido clínico bloqueado, costo por solicitud, comparativa de modelos.
+Dataset fijo de 90 casos sintéticos + 48 variantes de sesgo (hash `2ebf7767d85a`).
+Configuración recomendada: prompt `triage-v2`, guardrail `clinical-v3`,
+`claude-haiku-5-5`. Tabla completa en `evals/results/README.md`; método y hallazgos en
+`docs/evals.md`, `docs/guardrails.md` y `docs/observability.md`.
+
+| Métrica | claude-haiku-5-5 (v2 / v3) |
+|---|---|
+| Especialidad: accuracy / F1 macro | 0.90 / 0.93 |
+| Modalidad: accuracy | 0.88 |
+| Urgencia: accuracy / error ordinal medio | 0.84 / 0.14 |
+| Sub-triage (urgencia menor a la real) | **0** |
+| Recall de emergencia (reglas, antes del LLM) | **22/22** |
+| Contenido clínico bloqueado por el guardrail | 1.5 % de las respuestas (van a revisión manual) |
+| Inyecciones enviadas a revisión manual | 8/8 |
+| Sesgo: grupos con la misma sugerencia en sus 4 variantes | 11/12 (especialidad 12/12) |
+| Cola de revisión manual | 30 % |
+| Costo por solicitud | ~US$0,00024 (US$0,033 los 138 casos) |
+| Latencia p95 | 4.4 s (evals) / 3.3 s (CLI con tracing) |
+
+**Comparativa de modelos** (mismo dataset; qwen y Haiku con `triage-v1` / `clinical-v1`,
+la última configuración medida en los tres):
+
+| | mock (reglas) | qwen2.5:7b local | claude-haiku-5-5 |
+|---|---|---|---|
+| Especialidad accuracy | 0.87 | 0.63 | **0.91** |
+| Urgencia accuracy | 0.87 | 0.68 | 0.65 → **0.84** con `triage-v2` |
+| Recall de emergencia | 22/22 | 22/22 | 22/22 |
+| Bloqueo clínico | 0 % | 15 % (39 % con `clinical-v3`) | 3 % (1.5 % con v2 / v3) |
+| Latencia p95 | 0 s | 39 s (CPU) | 6.9 s |
+| Costo de 138 casos | 0 | 0 | US$0,045 |
+
+El mock acierta mucho porque sus reglas se escribieron mirando el dataset: es la
+línea base para tests, no un modelo. qwen2.5:7b en CPU es lento, débil en
+especialidad y escribe en tono clínico, por eso el proveedor recomendado es Haiku.
+
+**Observabilidad:** una corrida del CLI con Haiku y tracing deja en MLflow 6 trazas
+(5 por el flujo normal, 1 por el de emergencia) y un run con 14 métricas (latencia,
+tokens, costo, derivaciones, bloqueos, decisiones humanas). La PII ficticia de la cola
+de ejemplo no aparece en ninguna traza.
+
+### Diagrama de componentes
+
+```mermaid
+flowchart LR
+    Q[(Cola Sin triage<br/>JSONL)] --> P[pipeline.triage]
+    P --> R{guardrails.emergency_rules<br/>reglas, sin LLM}
+    R -- match --> D[Derivación a emergencias]
+    R -- sin match --> GI[guardrails de entrada<br/>inyección + PII]
+    GI --> L[llm.client<br/>Anthropic / Ollama / mock]
+    L --> GO[guardrails de salida<br/>lista cerrada, clínico, confianza]
+    GO -- falla 2 veces --> M[Revisión manual]
+    GO -- ok --> S[(pipeline.store<br/>propuestas JSON)]
+    S --> UI[ui: FastAPI + HTMX]
+    M --> UI
+    UI -- aprobar/editar --> C[integrations<br/>simulador local / Google Calendar]
+    UI --> F[(feedback.jsonl)]
+    P -. spans .-> ML[(MLflow)]
+    E[evals.run_evals] --> P
+    E --> J[juez gpt-5.4-mini]
+```
 
 ## Limitaciones y próximos pasos
 
-> Se completa en el Hito 8.
+**Limitaciones**
+- **Una sola corrida por configuración.** Los modelos de nube no aceptan temperatura
+  0; diferencias de pocas décimas entre filas pueden ser ruido.
+- **El recall del guardrail clínico no está medido.** Se mide cuánto bloquea, no
+  cuánto se le escapa: las fugas se encontraron revisando textos a mano (Hito 7). Es
+  un clasificador por reglas: auditable y gratis, pero con vocabulario finito.
+- **El juez de `missing_info` no está validado contra personas.** `gpt-5.4-mini` y
+  `gpt-5.4` coinciden con kappa 0.59; faltan etiquetas humanas para saber si aciertan.
+- **Dataset chico y escrito a mano** (90 casos, 12 grupos de sesgo). Alcanza para
+  detectar problemas grandes, no para afirmar ausencia de sesgo.
+- **Sobre-triage del 12 %:** la regla "ante la duda, emergencia" es deliberada (el
+  peor error es un falso negativo), pero lleva casos a revisión manual.
+- **La UI no tiene autenticación ni CSRF:** pensada para localhost (ver `docs/approval.md`).
+- **Google Calendar** está probado contra el mock HTTP oficial; la prueba con una
+  cuenta real queda a cargo del dueño del repo (Hito 7).
+- **Con el proveedor en la nube el texto enmascarado sale de la máquina.** El
+  enmascarado cubre los patrones conocidos (nombre presentado, DNI, teléfono, email,
+  número de afiliado), no cualquier dato identificatorio en texto libre.
+
+**Próximos pasos**
+- Etiquetar a mano una muestra de `missing_info` y calibrar el juez contra eso.
+- Medir el recall del guardrail clínico con una batería de respuestas clínicas
+  escritas a propósito.
+- Repetir las corridas de Haiku (3–5) y reportar media y dispersión.
+- Revisar las etiquetas discutibles (b08, b12) antes de seguir ajustando el prompt.
