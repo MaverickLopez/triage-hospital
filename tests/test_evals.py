@@ -270,3 +270,18 @@ def test_calibration_rows_are_saved_without_text_and_comparable(tmp_path):
 def test_cost_estimate_matches_measured_haiku_run():
     args = run_evals._parser().parse_args(["--provider", "anthropic", "--judge", "none"])
     assert 0.03 < run_evals.estimate_usd(args, 90, 48) < 0.06
+
+
+def test_check_gate_passes_on_same_results_and_fails_on_drift(tmp_path, monkeypatch, capsys):
+    monkeypatch.setattr(run_evals, "RESULTS_DIR", tmp_path)
+    assert run_evals.main(["--provider", "mock", "--check"]) == 1  # sin resultado versionado
+    assert run_evals.main(["--provider", "mock"]) == 0
+    stored = next(tmp_path.glob("*.json"))
+    before = stored.read_text(encoding="utf-8")
+    assert run_evals.main(["--provider", "mock", "--check"]) == 0
+    assert stored.read_text(encoding="utf-8") == before  # --check no escribe
+    data = json.loads(before)
+    data["metrics"]["emergencia"]["recall_sistema"] = 0.5
+    stored.write_text(json.dumps(data), encoding="utf-8")
+    assert run_evals.main(["--provider", "mock", "--check"]) == 1
+    assert "emergencia.recall_sistema: 0.5 -> 1" in capsys.readouterr().err  # 1 o 1.0
