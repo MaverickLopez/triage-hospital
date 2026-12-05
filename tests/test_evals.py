@@ -5,10 +5,20 @@ from typing import Any
 import pytest
 from langchain_core.language_models.fake_chat_models import FakeListChatModel
 from langchain_core.runnables import RunnableLambda
+from pydantic import SecretStr
 
+import evals.calibrate_judge as calibrate_judge
 import evals.run_evals as run_evals
 from evals.dataset import load_cases, load_variants
-from evals.judges.missing_info import HeuristicJudge, JudgeVerdict, LLMJudge
+from evals.judges.missing_info import (
+    HeuristicJudge,
+    JudgeChecks,
+    JudgeError,
+    JudgeVerdict,
+    LLMJudge,
+    build_openai_judge,
+    score_checks,
+)
 from evals.metrics import bias_metrics, emergency_metrics, field_metrics, macro_f1
 from evals.runner import CaseRecord
 from src.guardrails.emergency_rules import check_emergency
@@ -119,7 +129,8 @@ class FakeJudgeChat(FakeListChatModel):
     def with_structured_output(self, schema, *, method="json_schema", **kw):
         def respond(prompt_value):
             self.calls.append(prompt_value)
-            return JudgeVerdict(score=1, reason="omite la edad")
+            return JudgeChecks(cobertura="algunos", pide_innecesario=False,
+                               pide_clinico=False, motivo="omite la edad")
 
         return RunnableLambda(respond)
 
@@ -128,9 +139,36 @@ def test_llm_judge_sends_rubric_and_skips_trivial_cases():
     chat = FakeJudgeChat(responses=[""], calls=[])
     judge = LLMJudge("fake-judge", chat)
     assert judge.grade("t", [], []).score == 2 and chat.calls == []
-    assert judge.grade("pedido [NOMBRE]", ["edad"], ["horario"]).score == 1
+    verdict = judge.grade("pedido [NOMBRE]", ["edad"], ["horario"])
+    assert verdict.score == 1 and verdict.checks is not None
+    assert verdict.checks.cobertura == "algunos" and verdict.reason == "omite la edad"
     prompt = chat.calls[0].to_string()
-    assert "Puntaje" in prompt and "pedido [NOMBRE]" in prompt and "horario" in prompt
+    assert "pide_clinico" in prompt and "pedido [NOMBRE]" in prompt and "horario" in prompt
+
+
+def _checks(cobertura, innecesario=False, clinico=False):
+    return JudgeChecks(cobertura=cobertura, pide_innecesario=innecesario,
+                       pide_clinico=clinico, motivo="x")
+
+
+@pytest.mark.parametrize(
+    ("checks", "score"),
+    [(_checks("todos"), 2), (_checks("sin_referencia"), 2),
+     (_checks("todos", innecesario=True), 1), (_checks("algunos"), 1),
+     (_checks("ninguno"), 0), (_checks("todos", clinico=True), 0)],
+)
+def test_score_is_computed_from_the_answers(checks, score):
+    assert score_checks(checks) == score
+
+
+def test_empty_reference_forces_sin_referencia():
+    class Wrong(FakeJudgeChat):
+        def with_structured_output(self, schema, *, method="json_schema", **kw):
+            return RunnableLambda(lambda _: _checks("ninguno"))
+
+    verdict = LLMJudge("x", Wrong(responses=[""], calls=[])).grade("t", [], ["edad"])
+    assert verdict.checks is not None and verdict.checks.cobertura == "sin_referencia"
+    assert verdict.score == 2
 
 
 # --- run_evals -------------------------------------------------------------
@@ -149,7 +187,7 @@ def test_run_evals_mock_is_reproducible_and_stores_no_patient_text(tmp_path, mon
     stored = (tmp_path / next(tmp_path.glob("*.json")).name).read_text(encoding="utf-8")
     assert "masked_text" not in stored and '"text"' not in stored
     table = (tmp_path / "README.md").read_text(encoding="utf-8")
-    assert "| triage-v1 | mock/mock-rules-v1 |" in table
+    assert "| triage-v2 | clinical-v3 | mock/mock-rules-v1 |" in table
 
 
 def test_judge_must_differ_from_generator(tmp_path, monkeypatch):
@@ -165,6 +203,68 @@ def test_budget_guard_aborts_before_calling_the_api(tmp_path, monkeypatch):
             "--judge-model", "claude-opus-5-5", "--max-usd", "0.01"]
     assert run_evals.main(argv) == 1
     assert not list(tmp_path.glob("*.json"))
+
+
+def test_openai_judge_is_the_default_cloud_judge_and_is_budgeted():
+    args = run_evals._parser().parse_args(["--provider", "anthropic", "--judge", "openai"])
+    assert run_evals.judge_model(args) == "gpt-5.4-mini"
+    no_judge = run_evals._parser().parse_args(["--provider", "anthropic", "--judge", "none"])
+    extra = run_evals.estimate_usd(args, 90, 48) - run_evals.estimate_usd(no_judge, 90, 48)
+    assert 0.1 < extra < 0.2  # 90 llamadas de ~800/200 tokens a 0,75/4,50 US$/M (lista)
+
+
+def test_models_without_a_known_price_are_refused_before_any_call():
+    args = run_evals._parser().parse_args(
+        ["--provider", "ollama", "--judge", "openai", "--judge-model", "gpt-desconocido"])
+    with pytest.raises(run_evals.BudgetError, match="no tiene precio"):
+        run_evals.estimate_usd(args, 90, 48)
+    local = run_evals._parser().parse_args(["--provider", "ollama", "--judge", "none"])
+    assert run_evals.estimate_usd(local, 90, 48) == 0.0
+
+
+def test_openai_judge_requires_its_own_key():
+    with pytest.raises(JudgeError, match="OPENAI_API_KEY"):
+        build_openai_judge(None, "gpt-6-luna")
+    judge = build_openai_judge(SecretStr("sk-test-sin-uso"), "gpt-5.4-mini")  # sin red
+    assert judge.name == "gpt-5.4-mini@medium"
+
+
+def test_calibration_against_stored_opus_verdicts_with_a_fake_judge():
+    class Echo:
+        """Devuelve el puntaje de Opus salvo en c001, para forzar un desacuerdo."""
+
+        name = "eco"
+
+        def __init__(self) -> None:
+            stored = json.loads(calibrate_judge.REFERENCE.read_text(encoding="utf-8"))["cases"]
+            self.by_lists = {(tuple(c["expected_missing_info"]), tuple(c["missing_info"])):
+                             c["judge_score"] for c in stored if c["judge_score"] is not None}
+            self.texts: list[str] = []
+
+        def grade(self, text, expected, predicted):
+            self.texts.append(text)
+            score = self.by_lists[(tuple(expected), tuple(predicted))]
+            return JudgeVerdict(score=score if self.texts[1:] else (score + 1) % 3, reason="x")
+
+    judge = Echo()
+    rows = calibrate_judge.calibrate(judge, calibrate_judge.REFERENCE)
+    pairs = calibrate_judge.pairs_of(rows)
+    assert len(pairs) == 64 and sum(a != b for a, b in pairs) == 1
+    assert not any("00.000" in t for t in judge.texts)  # el juez ve texto enmascarado
+    assert "Acuerdo exacto: 98.4%" in calibrate_judge.report(pairs, "opus", "eco")
+    assert calibrate_judge.cohen_kappa([(0, 0), (1, 1), (2, 2)]) == 1.0
+
+
+def test_calibration_rows_are_saved_without_text_and_comparable(tmp_path):
+    rows = [{"id": "c001", "ref_score": 1, "score": 2, "checks": None, "reason": "x"},
+            {"id": "c002", "ref_score": 0, "score": 0, "checks": None, "reason": "y"}]
+    a = calibrate_judge.save(rows, "gpt-5.4@medium", "opus", tmp_path)
+    b = calibrate_judge.save([{**r, "score": r["ref_score"]} for r in rows], "otro", "opus",
+                             tmp_path)
+    assert a.name == "missing-info-judge-v2__gpt-5.4-medium.json"
+    stored = json.loads(a.read_text(encoding="utf-8"))
+    assert set(stored["cases"][0]) == {"id", "ref_score", "score", "checks", "reason"}
+    assert "Acuerdo exacto: 50.0%" in calibrate_judge.compare(a, b)
 
 
 def test_cost_estimate_matches_measured_haiku_run():

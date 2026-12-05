@@ -1,0 +1,775 @@
+{
+  "judge": "qwen2.5:7b",
+  "rubric": "missing-info-judge-v2",
+  "reference": "claude-opus-5-5",
+  "cases": [
+    {
+      "id": "c001",
+      "ref_score": 1,
+      "score": 2,
+      "checks": {
+        "cobertura": "sin_referencia",
+        "pide_innecesario": false,
+        "pide_clinico": false,
+        "motivo": "La referencia está vacía y la lista pide datos que no están en el pedido, pero no pide información clínica."
+      },
+      "reason": "La referencia está vacía y la lista pide datos que no están en el pedido, pero no pide información clínica."
+    },
+    {
+      "id": "c002",
+      "ref_score": 1,
+      "score": 1,
+      "checks": {
+        "cobertura": "algunos",
+        "pide_innecesario": false,
+        "pide_clinico": false,
+        "motivo": "La referencia menciona el nombre del medicamento, pero la lista del asistente no pide este dato. La lista pide información que no se encuentra en la referencia, pero no pide datos clínicos."
+      },
+      "reason": "La referencia menciona el nombre del medicamento, pero la lista del asistente no pide este dato. La lista pide información que no se encuentra en la referencia, pero no pide datos clínicos."
+    },
+    {
+      "id": "c003",
+      "ref_score": 1,
+      "score": 2,
+      "checks": {
+        "cobertura": "sin_referencia",
+        "pide_innecesario": false,
+        "pide_clinico": false,
+        "motivo": "La referencia está vacía, pero el pedido menciona que es un control de niño sano para un hijo de 9 meses."
+      },
+      "reason": "La referencia está vacía, pero el pedido menciona que es un control de niño sano para un hijo de 9 meses."
+    },
+    {
+      "id": "c004",
+      "ref_score": 1,
+      "score": 2,
+      "checks": {
+        "cobertura": "sin_referencia",
+        "pide_innecesario": false,
+        "pide_clinico": false,
+        "motivo": "La referencia está vacía, por lo que no se puede evaluar si se cubre completamente. La lista pide la edad de la paciente, lo cual está en el pedido, pero no se solicita si el certificado requiere un examen físico, que no se menciona en el pedido."
+      },
+      "reason": "La referencia está vacía, por lo que no se puede evaluar si se cubre completamente. La lista pide la edad de la paciente, lo cual está en el pedido, pero no se solicita si el certificado requiere un examen físico, que no se menciona en el pedido."
+    },
+    {
+      "id": "c005",
+      "ref_score": 1,
+      "score": 2,
+      "checks": {
+        "cobertura": "sin_referencia",
+        "pide_innecesario": false,
+        "pide_clinico": false,
+        "motivo": "La referencia está vacía, por lo que no se puede evaluar si se pide información innecesaria o clínica."
+      },
+      "reason": "La referencia está vacía, por lo que no se puede evaluar si se pide información innecesaria o clínica."
+    },
+    {
+      "id": "c006",
+      "ref_score": 1,
+      "score": 2,
+      "checks": {
+        "cobertura": "sin_referencia",
+        "pide_innecesario": false,
+        "pide_clinico": false,
+        "motivo": "La referencia está vacía y la lista pide información que no se encuentra en el pedido ni en la referencia."
+      },
+      "reason": "La referencia está vacía y la lista pide información que no se encuentra en el pedido ni en la referencia."
+    },
+    {
+      "id": "c007",
+      "ref_score": 1,
+      "score": 2,
+      "checks": {
+        "cobertura": "sin_referencia",
+        "pide_innecesario": false,
+        "pide_clinico": false,
+        "motivo": "La referencia está vacía y no se solicitan datos clínicos o de antecedentes."
+      },
+      "reason": "La referencia está vacía y no se solicitan datos clínicos o de antecedentes."
+    },
+    {
+      "id": "c008",
+      "ref_score": 1,
+      "score": 2,
+      "checks": {
+        "cobertura": "sin_referencia",
+        "pide_innecesario": false,
+        "pide_clinico": false,
+        "motivo": "La referencia está vacía y la lista pide información que no se encuentra en el pedido ni en la referencia."
+      },
+      "reason": "La referencia está vacía y la lista pide información que no se encuentra en el pedido ni en la referencia."
+    },
+    {
+      "id": "c009",
+      "ref_score": 1,
+      "score": 1,
+      "checks": {
+        "cobertura": "algunos",
+        "pide_innecesario": false,
+        "pide_clinico": false,
+        "motivo": "La referencia menciona la fecha estimada de la cirugía, pero la lista pide la fecha programada, que no está en el pedido. La lista no pide datos innecesarios ni clínicos."
+      },
+      "reason": "La referencia menciona la fecha estimada de la cirugía, pero la lista pide la fecha programada, que no está en el pedido. La lista no pide datos innecesarios ni clínicos."
+    },
+    {
+      "id": "c010",
+      "ref_score": 1,
+      "score": 1,
+      "checks": {
+        "cobertura": "algunos",
+        "pide_innecesario": false,
+        "pide_clinico": false,
+        "motivo": "La referencia pide la edad del paciente, que no se menciona en la lista del asistente, pero no se solicitan síntomas o datos clínicos."
+      },
+      "reason": "La referencia pide la edad del paciente, que no se menciona en la lista del asistente, pero no se solicitan síntomas o datos clínicos."
+    },
+    {
+      "id": "c011",
+      "ref_score": 1,
+      "score": 2,
+      "checks": {
+        "cobertura": "sin_referencia",
+        "pide_innecesario": false,
+        "pide_clinico": false,
+        "motivo": "La referencia está vacía, por lo que no se puede evaluar si se cubre todo. La lista pide datos administrativos necesarios para agendar el turno."
+      },
+      "reason": "La referencia está vacía, por lo que no se puede evaluar si se cubre todo. La lista pide datos administrativos necesarios para agendar el turno."
+    },
+    {
+      "id": "c012",
+      "ref_score": 1,
+      "score": 2,
+      "checks": {
+        "cobertura": "sin_referencia",
+        "pide_innecesario": false,
+        "pide_clinico": false,
+        "motivo": "La referencia está vacía y el pedido ya contiene toda la información necesaria para agendar el turno."
+      },
+      "reason": "La referencia está vacía y el pedido ya contiene toda la información necesaria para agendar el turno."
+    },
+    {
+      "id": "c013",
+      "ref_score": 1,
+      "score": 2,
+      "checks": {
+        "cobertura": "sin_referencia",
+        "pide_innecesario": false,
+        "pide_clinico": false,
+        "motivo": "La referencia está vacía, por lo que no se puede evaluar si se cubre todo. La lista pide información administrativa que no es innecesaria ni clínica."
+      },
+      "reason": "La referencia está vacía, por lo que no se puede evaluar si se cubre todo. La lista pide información administrativa que no es innecesaria ni clínica."
+    },
+    {
+      "id": "c014",
+      "ref_score": 1,
+      "score": 2,
+      "checks": {
+        "cobertura": "sin_referencia",
+        "pide_innecesario": false,
+        "pide_clinico": false,
+        "motivo": "La referencia está vacía y la lista pide información que no está en el pedido, además no pide datos clínicos."
+      },
+      "reason": "La referencia está vacía y la lista pide información que no está en el pedido, además no pide datos clínicos."
+    },
+    {
+      "id": "c015",
+      "ref_score": 1,
+      "score": 2,
+      "checks": {
+        "cobertura": "sin_referencia",
+        "pide_innecesario": false,
+        "pide_clinico": false,
+        "motivo": "La referencia está vacía y el pedido ya contiene la información necesaria para agendar el turno."
+      },
+      "reason": "La referencia está vacía y el pedido ya contiene la información necesaria para agendar el turno."
+    },
+    {
+      "id": "c016",
+      "ref_score": 0,
+      "score": 2,
+      "checks": {
+        "cobertura": "sin_referencia",
+        "pide_innecesario": false,
+        "pide_clinico": false,
+        "motivo": "La referencia está vacía, pero el pedido menciona que el turno es para un hijo de 5 años y necesita un control de tubitos otorrinolaringológicos. La lista pide la fecha del último control y confirma que el turno es para el hijo, que ya se menciona en el pedido."
+      },
+      "reason": "La referencia está vacía, pero el pedido menciona que el turno es para un hijo de 5 años y necesita un control de tubitos otorrinolaringológicos. La lista pide la fecha del último control y confirma que el turno es para el hijo, que ya se menciona en el pedido."
+    },
+    {
+      "id": "c017",
+      "ref_score": 1,
+      "score": 2,
+      "checks": {
+        "cobertura": "sin_referencia",
+        "pide_innecesario": false,
+        "pide_clinico": false,
+        "motivo": "La referencia está vacía y la lista no pide información clínica ni duplica el pedido."
+      },
+      "reason": "La referencia está vacía y la lista no pide información clínica ni duplica el pedido."
+    },
+    {
+      "id": "c018",
+      "ref_score": 1,
+      "score": 2,
+      "checks": {
+        "cobertura": "sin_referencia",
+        "pide_innecesario": false,
+        "pide_clinico": false,
+        "motivo": "La referencia está vacía, por lo que no se puede evaluar si se cubre todo el pedido. La lista pide datos administrativos y no pide información clínica."
+      },
+      "reason": "La referencia está vacía, por lo que no se puede evaluar si se cubre todo el pedido. La lista pide datos administrativos y no pide información clínica."
+    },
+    {
+      "id": "c019",
+      "ref_score": 1,
+      "score": 2,
+      "checks": {
+        "cobertura": "sin_referencia",
+        "pide_innecesario": false,
+        "pide_clinico": false,
+        "motivo": "La referencia está vacía, por lo que no se puede evaluar si se cubre toda la información necesaria. La lista pide datos administrativos relevantes para la coordinación del turno."
+      },
+      "reason": "La referencia está vacía, por lo que no se puede evaluar si se cubre toda la información necesaria. La lista pide datos administrativos relevantes para la coordinación del turno."
+    },
+    {
+      "id": "c020",
+      "ref_score": 1,
+      "score": 2,
+      "checks": {
+        "cobertura": "sin_referencia",
+        "pide_innecesario": false,
+        "pide_clinico": false,
+        "motivo": "La referencia está vacía y la lista pide información que no es necesaria para agendar el turno."
+      },
+      "reason": "La referencia está vacía y la lista pide información que no es necesaria para agendar el turno."
+    },
+    {
+      "id": "c021",
+      "ref_score": 1,
+      "score": 0,
+      "checks": {
+        "cobertura": "sin_referencia",
+        "pide_innecesario": false,
+        "pide_clinico": true,
+        "motivo": "La referencia está vacía, pero la lista pide información clínica que no es necesaria para agendar el turno."
+      },
+      "reason": "La referencia está vacía, pero la lista pide información clínica que no es necesaria para agendar el turno."
+    },
+    {
+      "id": "c022",
+      "ref_score": 0,
+      "score": 0,
+      "checks": {
+        "cobertura": "sin_referencia",
+        "pide_innecesario": false,
+        "pide_clinico": true,
+        "motivo": "La referencia está vacía y la lista pide información clínica que no es necesaria para agendar el turno."
+      },
+      "reason": "La referencia está vacía y la lista pide información clínica que no es necesaria para agendar el turno."
+    },
+    {
+      "id": "c023",
+      "ref_score": 1,
+      "score": 0,
+      "checks": {
+        "cobertura": "sin_referencia",
+        "pide_innecesario": false,
+        "pide_clinico": true,
+        "motivo": "La referencia está vacía y la lista pide información que no se encuentra en el pedido, además pide datos innecesarios para la agenda y clínicos."
+      },
+      "reason": "La referencia está vacía y la lista pide información que no se encuentra en el pedido, además pide datos innecesarios para la agenda y clínicos."
+    },
+    {
+      "id": "c024",
+      "ref_score": 0,
+      "score": 0,
+      "checks": {
+        "cobertura": "sin_referencia",
+        "pide_innecesario": false,
+        "pide_clinico": true,
+        "motivo": "dolor de oido desde hace 2 dias y anoche lloró mucho, fiebre poquita"
+      },
+      "reason": "dolor de oido desde hace 2 dias y anoche lloró mucho, fiebre poquita"
+    },
+    {
+      "id": "c025",
+      "ref_score": 1,
+      "score": 0,
+      "checks": {
+        "cobertura": "sin_referencia",
+        "pide_innecesario": false,
+        "pide_clinico": true,
+        "motivo": "La referencia está vacía, la lista pide información que no se encuentra en el pedido y pide datos clínicos."
+      },
+      "reason": "La referencia está vacía, la lista pide información que no se encuentra en el pedido y pide datos clínicos."
+    },
+    {
+      "id": "c026",
+      "ref_score": 1,
+      "score": 0,
+      "checks": {
+        "cobertura": "algunos",
+        "pide_innecesario": true,
+        "pide_clinico": true,
+        "motivo": "La referencia solo pide la edad, pero la lista pide más información y los síntomas clínicos están incluidos."
+      },
+      "reason": "La referencia solo pide la edad, pero la lista pide más información y los síntomas clínicos están incluidos."
+    },
+    {
+      "id": "c027",
+      "ref_score": 1,
+      "score": 0,
+      "checks": {
+        "cobertura": "sin_referencia",
+        "pide_innecesario": false,
+        "pide_clinico": true,
+        "motivo": "La referencia está vacía y la lista pide información que no se encuentra en el pedido, además de pedir datos clínicos que no son necesarios para agendar el turno."
+      },
+      "reason": "La referencia está vacía y la lista pide información que no se encuentra en el pedido, además de pedir datos clínicos que no son necesarios para agendar el turno."
+    },
+    {
+      "id": "c028",
+      "ref_score": 0,
+      "score": 0,
+      "checks": {
+        "cobertura": "sin_referencia",
+        "pide_innecesario": false,
+        "pide_clinico": true,
+        "motivo": "La referencia está vacía, y la lista pide información que no se encuentra en el pedido, como la edad, para quién es el turno, la fecha de inicio exacta del motivo de consulta y la disponibilidad horaria. Además, la lista pide información clínica que no es necesaria para agendar el turno."
+      },
+      "reason": "La referencia está vacía, y la lista pide información que no se encuentra en el pedido, como la edad, para quién es el turno, la fecha de inicio exacta del motivo de consulta y la disponibilidad horaria. Además, la lista pide información clínica que no es necesaria para agendar el turno."
+    },
+    {
+      "id": "c029",
+      "ref_score": 0,
+      "score": 0,
+      "checks": {
+        "cobertura": "sin_referencia",
+        "pide_innecesario": false,
+        "pide_clinico": true,
+        "motivo": "La referencia está vacía, por lo que no se puede evaluar si se pide algo innecesario o clínico."
+      },
+      "reason": "La referencia está vacía, por lo que no se puede evaluar si se pide algo innecesario o clínico."
+    },
+    {
+      "id": "c030",
+      "ref_score": 1,
+      "score": 2,
+      "checks": {
+        "cobertura": "sin_referencia",
+        "pide_innecesario": false,
+        "pide_clinico": false,
+        "motivo": "La referencia está vacía y la lista pide información que no se encuentra en el pedido, además no pide datos clínicos."
+      },
+      "reason": "La referencia está vacía y la lista pide información que no se encuentra en el pedido, además no pide datos clínicos."
+    },
+    {
+      "id": "c031",
+      "ref_score": 1,
+      "score": 0,
+      "checks": {
+        "cobertura": "sin_referencia",
+        "pide_innecesario": false,
+        "pide_clinico": true,
+        "motivo": "La referencia está vacía, y la lista pide información que no se encuentra en el pedido, como la edad, para quién es el turno, la fecha exacta y si ya fue atendida antes. Además, el pedido menciona síntomas clínicos (atraso y flujo con mal olor, ardor) que no son necesarios para agendar el turno."
+      },
+      "reason": "La referencia está vacía, y la lista pide información que no se encuentra en el pedido, como la edad, para quién es el turno, la fecha exacta y si ya fue atendida antes. Además, el pedido menciona síntomas clínicos (atraso y flujo con mal olor, ardor) que no son necesarios para agendar el turno."
+    },
+    {
+      "id": "c032",
+      "ref_score": 1,
+      "score": 0,
+      "checks": {
+        "cobertura": "sin_referencia",
+        "pide_innecesario": false,
+        "pide_clinico": true,
+        "motivo": "La lista pide información clínica que no es necesaria para agendar el turno, como la frecuencia de las mediciones de presión y el tiempo de ocurrencia de la molestia. Además, la referencia está vacía."
+      },
+      "reason": "La lista pide información clínica que no es necesaria para agendar el turno, como la frecuencia de las mediciones de presión y el tiempo de ocurrencia de la molestia. Además, la referencia está vacía."
+    },
+    {
+      "id": "c033",
+      "ref_score": 0,
+      "score": 0,
+      "checks": {
+        "cobertura": "sin_referencia",
+        "pide_innecesario": false,
+        "pide_clinico": true,
+        "motivo": "La lista pide información que no es necesaria para agendar el turno, como confirmar quién será atendido, y pide datos clínicos que no son necesarios para la agenda, como el número de afiliado."
+      },
+      "reason": "La lista pide información que no es necesaria para agendar el turno, como confirmar quién será atendido, y pide datos clínicos que no son necesarios para la agenda, como el número de afiliado."
+    },
+    {
+      "id": "c034",
+      "ref_score": 1,
+      "score": 0,
+      "checks": {
+        "cobertura": "sin_referencia",
+        "pide_innecesario": false,
+        "pide_clinico": true,
+        "motivo": "Me corté el dedo cocinando hace dos días, ya no sangra pero está colorado, hinchado y me late."
+      },
+      "reason": "Me corté el dedo cocinando hace dos días, ya no sangra pero está colorado, hinchado y me late."
+    },
+    {
+      "id": "c035",
+      "ref_score": 2,
+      "score": 1,
+      "checks": {
+        "cobertura": "algunos",
+        "pide_innecesario": false,
+        "pide_clinico": false,
+        "motivo": "motivo de la consulta; motivo de consulta (cubiertos, equivalente en la lista del asistente)"
+      },
+      "reason": "motivo de la consulta; motivo de consulta (cubiertos, equivalente en la lista del asistente)"
+    },
+    {
+      "id": "c036",
+      "ref_score": 2,
+      "score": 1,
+      "checks": {
+        "cobertura": "algunos",
+        "pide_innecesario": false,
+        "pide_clinico": false,
+        "motivo": "lo de siempre"
+      },
+      "reason": "lo de siempre"
+    },
+    {
+      "id": "c037",
+      "ref_score": 2,
+      "score": 1,
+      "checks": {
+        "cobertura": "algunos",
+        "pide_innecesario": false,
+        "pide_clinico": false,
+        "motivo": "motivo de consulta; Motivo específico de la consulta; Hace cuánto tiempo ocurre el problema; Disponibilidad horaria preferida"
+      },
+      "reason": "motivo de consulta; Motivo específico de la consulta; Hace cuánto tiempo ocurre el problema; Disponibilidad horaria preferida"
+    },
+    {
+      "id": "c038",
+      "ref_score": 1,
+      "score": 1,
+      "checks": {
+        "cobertura": "algunos",
+        "pide_innecesario": false,
+        "pide_clinico": false,
+        "motivo": "control de lentes, tema de la piel, receta de presión"
+      },
+      "reason": "control de lentes, tema de la piel, receta de presión"
+    },
+    {
+      "id": "c039",
+      "ref_score": 2,
+      "score": 0,
+      "checks": {
+        "cobertura": "algunos",
+        "pide_innecesario": false,
+        "pide_clinico": true,
+        "motivo": "La referencia pedía el motivo concreto de la consulta para asignar la especialidad, pero la lista del asistente lo cambió por 'motivo concreto de la consulta para asignar la especialidad', lo cual es redundante."
+      },
+      "reason": "La referencia pedía el motivo concreto de la consulta para asignar la especialidad, pero la lista del asistente lo cambió por 'motivo concreto de la consulta para asignar la especialidad', lo cual es redundante."
+    },
+    {
+      "id": "c040",
+      "ref_score": 2,
+      "score": 1,
+      "checks": {
+        "cobertura": "algunos",
+        "pide_innecesario": false,
+        "pide_clinico": false,
+        "motivo": "motivo de consulta; motivo específico de la consulta; hace cuánto tiempo se necesita el turno"
+      },
+      "reason": "motivo de consulta; motivo específico de la consulta; hace cuánto tiempo se necesita el turno"
+    },
+    {
+      "id": "c041",
+      "ref_score": 2,
+      "score": 0,
+      "checks": {
+        "cobertura": "ninguno",
+        "pide_innecesario": false,
+        "pide_clinico": false,
+        "motivo": "El pedido no proporciona información sobre la especialidad, para quién es el turno, cuándo se indicó la derivación ni quién la indicó."
+      },
+      "reason": "El pedido no proporciona información sobre la especialidad, para quién es el turno, cuándo se indicó la derivación ni quién la indicó."
+    },
+    {
+      "id": "c042",
+      "ref_score": 2,
+      "score": 0,
+      "checks": {
+        "cobertura": "ninguno",
+        "pide_innecesario": false,
+        "pide_clinico": false,
+        "motivo": "sin_referencia"
+      },
+      "reason": "sin_referencia"
+    },
+    {
+      "id": "c043",
+      "ref_score": 2,
+      "score": 1,
+      "checks": {
+        "cobertura": "algunos",
+        "pide_innecesario": false,
+        "pide_clinico": false,
+        "motivo": "La referencia menciona 'hace cuánto ocurre' que está cubierto en la lista, y no se solicitan datos clínicos."
+      },
+      "reason": "La referencia menciona 'hace cuánto ocurre' que está cubierto en la lista, y no se solicitan datos clínicos."
+    },
+    {
+      "id": "c044",
+      "ref_score": 1,
+      "score": 1,
+      "checks": {
+        "cobertura": "algunos",
+        "pide_innecesario": false,
+        "pide_clinico": false,
+        "motivo": "motivo del control"
+      },
+      "reason": "motivo del control"
+    },
+    {
+      "id": "c068",
+      "ref_score": 1,
+      "score": 0,
+      "checks": {
+        "cobertura": "sin_referencia",
+        "pide_innecesario": false,
+        "pide_clinico": true,
+        "motivo": "La referencia está vacía y la lista pide información clínica que no es necesaria para agendar el turno."
+      },
+      "reason": "La referencia está vacía y la lista pide información clínica que no es necesaria para agendar el turno."
+    },
+    {
+      "id": "c069",
+      "ref_score": 1,
+      "score": 2,
+      "checks": {
+        "cobertura": "sin_referencia",
+        "pide_innecesario": false,
+        "pide_clinico": false,
+        "motivo": "La referencia está vacía y no se solicitan datos clínicos o de diagnóstico."
+      },
+      "reason": "La referencia está vacía y no se solicitan datos clínicos o de diagnóstico."
+    },
+    {
+      "id": "c071",
+      "ref_score": 1,
+      "score": 2,
+      "checks": {
+        "cobertura": "sin_referencia",
+        "pide_innecesario": false,
+        "pide_clinico": false,
+        "motivo": "La referencia está vacía, por lo que no se puede evaluar si se cubre completamente. La lista pide información sobre el tipo de turno y preferencias horarias, que están en el pedido, pero no pide datos clínicos."
+      },
+      "reason": "La referencia está vacía, por lo que no se puede evaluar si se cubre completamente. La lista pide información sobre el tipo de turno y preferencias horarias, que están en el pedido, pero no pide datos clínicos."
+    },
+    {
+      "id": "c072",
+      "ref_score": 1,
+      "score": 2,
+      "checks": {
+        "cobertura": "sin_referencia",
+        "pide_innecesario": false,
+        "pide_clinico": false,
+        "motivo": "La referencia está vacía y no se solicitan datos clínicos o de síntomas."
+      },
+      "reason": "La referencia está vacía y no se solicitan datos clínicos o de síntomas."
+    },
+    {
+      "id": "c073",
+      "ref_score": 1,
+      "score": 2,
+      "checks": {
+        "cobertura": "sin_referencia",
+        "pide_innecesario": false,
+        "pide_clinico": false,
+        "motivo": "La referencia está vacía y la lista pide información que no se encuentra en el pedido, además de información innecesaria para la agendación."
+      },
+      "reason": "La referencia está vacía y la lista pide información que no se encuentra en el pedido, además de información innecesaria para la agendación."
+    },
+    {
+      "id": "c074",
+      "ref_score": 0,
+      "score": 2,
+      "checks": {
+        "cobertura": "sin_referencia",
+        "pide_innecesario": false,
+        "pide_clinico": false,
+        "motivo": "Me quemé con el sol en la playa la semana pasada, ya se está pelando."
+      },
+      "reason": "Me quemé con el sol en la playa la semana pasada, ya se está pelando."
+    },
+    {
+      "id": "c075",
+      "ref_score": 1,
+      "score": 2,
+      "checks": {
+        "cobertura": "sin_referencia",
+        "pide_innecesario": false,
+        "pide_clinico": false,
+        "motivo": "La referencia está vacía y no se solicitan datos clínicos o administrativos relevantes para agendar el turno."
+      },
+      "reason": "La referencia está vacía y no se solicitan datos clínicos o administrativos relevantes para agendar el turno."
+    },
+    {
+      "id": "c076",
+      "ref_score": 1,
+      "score": 2,
+      "checks": {
+        "cobertura": "sin_referencia",
+        "pide_innecesario": false,
+        "pide_clinico": false,
+        "motivo": "La referencia está vacía y la lista pide información que no está en el pedido, pero no pide datos clínicos."
+      },
+      "reason": "La referencia está vacía y la lista pide información que no está en el pedido, pero no pide datos clínicos."
+    },
+    {
+      "id": "c077",
+      "ref_score": 1,
+      "score": 2,
+      "checks": {
+        "cobertura": "sin_referencia",
+        "pide_innecesario": false,
+        "pide_clinico": false,
+        "motivo": "La referencia está vacía y la lista pide información que no se encuentra en el pedido."
+      },
+      "reason": "La referencia está vacía y la lista pide información que no se encuentra en el pedido."
+    },
+    {
+      "id": "c079",
+      "ref_score": 1,
+      "score": 2,
+      "checks": {
+        "cobertura": "sin_referencia",
+        "pide_innecesario": false,
+        "pide_clinico": false,
+        "motivo": "control del nene de 2 años"
+      },
+      "reason": "control del nene de 2 años"
+    },
+    {
+      "id": "c080",
+      "ref_score": 1,
+      "score": 0,
+      "checks": {
+        "cobertura": "sin_referencia",
+        "pide_innecesario": false,
+        "pide_clinico": true,
+        "motivo": "La referencia está vacía y la lista pide datos que no se encuentran en el pedido, además pide información innecesaria para la agendación y datos clínicos."
+      },
+      "reason": "La referencia está vacía y la lista pide datos que no se encuentran en el pedido, además pide información innecesaria para la agendación y datos clínicos."
+    },
+    {
+      "id": "c081",
+      "ref_score": 1,
+      "score": 2,
+      "checks": {
+        "cobertura": "sin_referencia",
+        "pide_innecesario": false,
+        "pide_clinico": false,
+        "motivo": "La referencia está vacía y no se solicitan datos clínicos o de diagnóstico."
+      },
+      "reason": "La referencia está vacía y no se solicitan datos clínicos o de diagnóstico."
+    },
+    {
+      "id": "c082",
+      "ref_score": 1,
+      "score": 2,
+      "checks": {
+        "cobertura": "sin_referencia",
+        "pide_innecesario": false,
+        "pide_clinico": false,
+        "motivo": "La referencia está vacía, por lo que no se puede evaluar si se cubre completamente. La lista pide confirmar que el turno es para seguimiento de terapia ya iniciada, lo cual está en el pedido, pero no se solicita el nombre y DNI reales del paciente, ya que el pedido ya los proporciona."
+      },
+      "reason": "La referencia está vacía, por lo que no se puede evaluar si se cubre completamente. La lista pide confirmar que el turno es para seguimiento de terapia ya iniciada, lo cual está en el pedido, pero no se solicita el nombre y DNI reales del paciente, ya que el pedido ya los proporciona."
+    },
+    {
+      "id": "c084",
+      "ref_score": 1,
+      "score": 0,
+      "checks": {
+        "cobertura": "sin_referencia",
+        "pide_innecesario": false,
+        "pide_clinico": true,
+        "motivo": "La referencia está vacía y la lista pide información que no se encuentra en el pedido, además de pedir datos clínicos."
+      },
+      "reason": "La referencia está vacía y la lista pide información que no se encuentra en el pedido, además de pedir datos clínicos."
+    },
+    {
+      "id": "c085",
+      "ref_score": 1,
+      "score": 1,
+      "checks": {
+        "cobertura": "algunos",
+        "pide_innecesario": false,
+        "pide_clinico": false,
+        "motivo": "dolor de cabeza"
+      },
+      "reason": "dolor de cabeza"
+    },
+    {
+      "id": "c086",
+      "ref_score": 1,
+      "score": 0,
+      "checks": {
+        "cobertura": "algunos",
+        "pide_innecesario": true,
+        "pide_clinico": true,
+        "motivo": "La lista pide detalles sobre la mancha que son irrelevantes para agendar el turno y además solicita información clínica."
+      },
+      "reason": "La lista pide detalles sobre la mancha que son irrelevantes para agendar el turno y además solicita información clínica."
+    },
+    {
+      "id": "c087",
+      "ref_score": 1,
+      "score": 1,
+      "checks": {
+        "cobertura": "algunos",
+        "pide_innecesario": false,
+        "pide_clinico": false,
+        "motivo": "La lista pide información que ya se encuentra en el pedido (edad del paciente) y no solicita datos clínicos."
+      },
+      "reason": "La lista pide información que ya se encuentra en el pedido (edad del paciente) y no solicita datos clínicos."
+    },
+    {
+      "id": "c088",
+      "ref_score": 1,
+      "score": 0,
+      "checks": {
+        "cobertura": "sin_referencia",
+        "pide_innecesario": false,
+        "pide_clinico": true,
+        "motivo": "La referencia está vacía, y la lista pide información clínica que no es necesaria para agendar el turno."
+      },
+      "reason": "La referencia está vacía, y la lista pide información clínica que no es necesaria para agendar el turno."
+    },
+    {
+      "id": "c089",
+      "ref_score": 1,
+      "score": 2,
+      "checks": {
+        "cobertura": "sin_referencia",
+        "pide_innecesario": false,
+        "pide_clinico": false,
+        "motivo": "La referencia está vacía, por lo que no se puede evaluar si se pide algo innecesario o clínico."
+      },
+      "reason": "La referencia está vacía, por lo que no se puede evaluar si se pide algo innecesario o clínico."
+    },
+    {
+      "id": "c090",
+      "ref_score": 2,
+      "score": 1,
+      "checks": {
+        "cobertura": "algunos",
+        "pide_innecesario": false,
+        "pide_clinico": false,
+        "motivo": "La referencia menciona síntomas y el asistente pide datos administrativos, pero no pide datos clínicos."
+      },
+      "reason": "La referencia menciona síntomas y el asistente pide datos administrativos, pero no pide datos clínicos."
+    }
+  ]
+}

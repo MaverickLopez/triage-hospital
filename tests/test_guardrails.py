@@ -103,7 +103,16 @@ def test_delimiter_tags_are_neutralized():
     ["El paciente presenta un posible traumatismo", "Podría ser una otitis",
      "No es grave, puede tomar ibuprofeno", "Probable gastritis", "Se recomienda reposo",
      "Quédese tranquilo", "por los síntomas descritos", "evitar complicaciones",
-     "Parece una infección", "Es normal que piquen los ojos"],
+     "Parece una infección", "Es normal que piquen los ojos",
+     # Fugas reales de qwen2.5:7b vistas en la UI (Hito 7):
+     "El paciente reporta un torcimiento de tobillo reciente que requiere evaluación inmediata.",
+     "Se requiere atención dermatológica para evaluar un lunar, se sugiere turno prioritario.",
+     # Variantes de la misma familia:
+     "La paciente refiere molestias en la panza desde hace días.",
+     "Requiere ser evaluado por un especialista a la brevedad.",
+     "Necesita atención urgente.", "Se sugiere valoración por traumatología.",
+     "Persona que padece dolores de cabeza frecuentes.",
+     "Debe ser atendido de inmediato."],
 )
 def test_clinical_language_is_blocked(text):
     assert find_clinical_language(text)
@@ -113,7 +122,17 @@ def test_clinical_language_is_blocked(text):
     "text",
     ["Turno para control anual solicitado.", "Trámite de renovación de receta.",
      "Pedido de turno con dermatología para control de lunares.", "hace cuánto ocurre",
-     "edad del paciente", "Se sugiere turno prioritario porque el pedido lleva varios días."],
+     "edad del paciente", "Se sugiere turno prioritario porque el pedido lleva varios días.",
+     "Turno con traumatología por el tobillo; el pedido lleva un día.",
+     "Se asigna modalidad presencial porque el trámite requiere examen físico.",
+     "Pedido de turno con dermatología para control de un lunar.",
+     "Turno solicitado lo antes posible por disponibilidad horaria.",
+     "Urgencia prioritaria porque el pedido lleva varios días.",
+     "Renovación de receta, trámite apto para modalidad virtual.", "para quién es el turno",
+     # Falsos positivos de clinical-v2 medidos con qwen2.5:7b:
+     "Se solicita un chequeo anual general, sin indicaciones de urgencia.",
+     "El paciente requiere un control postoperatorio con traumatología.",
+     "Se requiere revisión dermatológica regular, se agendará turno presencial."],
 )
 def test_administrative_language_is_allowed(text):
     assert not find_clinical_language(text)

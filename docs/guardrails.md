@@ -38,3 +38,53 @@ El flujo completo está en `src/pipeline/triage.py`. Todos los guardrails son Py
 
 - La detección de inyección y de lenguaje clínico se basa en vocabulario: una paráfrasis nueva puede pasar. Las evals del Hito 5 miden la tasa de bloqueo por versión de prompt y de modelo.
 - El enmascarado de nombres depende de frases como "soy…" o "me llamo…". Un nombre suelto en medio del texto no se detecta.
+
+## clinical-v2 (fuga encontrada en el Hito 7)
+
+Revisando la UI de aprobación aparecieron dos motivos de qwen2.5:7b que pasaron el
+guardrail v1 y llegaban al staff:
+
+- "El paciente reporta un torcimiento de tobillo reciente que requiere evaluación inmediata."
+- "Se requiere atención dermatológica para evaluar un lunar, se sugiere turno prioritario."
+
+Ninguno usa un término de la lista v1 (diagnóstico, cuadro, tratamiento), pero los
+dos relatan el caso en clave clínica y valoran la urgencia. v2 agrega:
+
+| Familia | Ejemplos bloqueados |
+|---|---|
+| Relato clínico en tercera persona | "el paciente reporta/refiere/padece…", "refiere", "manifiesta" |
+| Actos médicos | "evaluar", "valoración", "examinar", "atención dermatológica/médica" |
+| Valoración de urgencia | "inmediato", "urgente", "requiere/necesita/amerita evaluación/atención/consulta" |
+
+Siguen permitidos el motivo administrativo ("turno con traumatología por el
+tobillo"), "requiere examen físico" para justificar la modalidad presencial, y "lo
+antes posible" (v1 lo bloqueaba por "posible": falso positivo corregido).
+La versión queda registrada en cada resultado de evals (`guardrail`), así las filas
+v1 y v2 de la tabla no se mezclan.
+
+## clinical-v3 y prompt triage-v2 (medición)
+
+v2 también bloqueaba tipos de turno ("requiere un control postoperatorio") y "sin
+urgencia", que son lenguaje administrativo. v3 los vuelve a permitir y conserva el
+resto. Bloqueo clínico medido (proporción de casos que terminan en revisión manual
+por el guardrail):
+
+| Prompt / guardrail | qwen2.5:7b | claude-haiku-5-5 |
+|---|---|---|
+| triage-v1 / clinical-v1 | 0.15 | 0.03 |
+| triage-v1 / clinical-v2 | 0.53 | – |
+| triage-v1 / clinical-v3 | 0.39 | 0.26 |
+| triage-v2 / clinical-v3 | – | **0.015** |
+
+Con Haiku, v3 bloqueaba el 26 % con el prompt v1. Mirando los textos, casi todos
+eran aclaraciones que **el propio prompt v1 pedía** ("el motivo debe decir que se
+deriva a un profesional"): Haiku escribía "la evaluación clínica corresponde a un
+profesional" o "no corresponde diagnóstico desde administración". El guardrail
+tenía razón en bloquearlas (hablan de evaluar y diagnosticar), así que se corrigió
+la causa y no el guardrail: `triage-v2` prohíbe esas aclaraciones y prohíbe además
+preguntar por síntomas en `missing_info` ("si hay fiebre", "si la mancha cambió de
+color"), que v1 dejaba pasar porque no usan un término bloqueado.
+
+Decisión: v3 queda estricto. Haiku es el generador de referencia; qwen escribe en
+tono clínico y con v3 manda el 39 % a revisión manual: sigue siendo seguro (nada
+clínico llega al staff), pero no es usable como generador.

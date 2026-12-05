@@ -8,6 +8,7 @@ python-dotenv==1.2.4
 langchain-core==1.9.0
 langchain-ollama==1.2.0
 langchain-anthropic==1.8.0
+langchain-openai==1.8.7  # solo juez de evals
 
 # Observabilidad
 mlflow==3.18.0

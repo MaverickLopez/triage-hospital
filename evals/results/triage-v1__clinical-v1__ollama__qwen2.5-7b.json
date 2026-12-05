@@ -1,12 +1,13 @@
 {
  "prompt_version": "triage-v1",
+ "guardrail": "clinical-v1",
  "provider": "ollama",
  "model": "qwen2.5:7b",
  "judge": {
   "name": "claude-haiku-5-5",
   "rubric": "missing-info-judge-v1"
  },
- "dataset_sha": "02b611b3776a",
+ "dataset_sha": "2ebf7767d85a",
  "limit": null,
  "created_at": "2026-12-04T19:09:30+00:00",
  "metrics": {
